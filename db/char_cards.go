@@ -93,7 +93,7 @@ func (db *DB) GetCharImageID(ctx context.Context, cardID uuid.UUID) (string, err
 	err := db.QueryRow(ctx, `
 		select
 			coalesce(cc.data->>'image_id', ''),
-			(cc.data ? 'image' and cc.data->'image' is not null and cc.data->>'image' <> '')
+			coalesce(cc.data->>'image', '') <> ''
 		from char_cards cc
 		where
 			cc.id = $1

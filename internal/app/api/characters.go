@@ -831,6 +831,7 @@ func setCharImageCacheControl(w http.ResponseWriter, r *http.Request) {
 func (api *API) charImageVariant(w http.ResponseWriter, r *http.Request, characterID uuid.UUID, box fitBox) {
 	imageID, err := api.imageCache.GetImageID(r.Context(), characterID)
 	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
 		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
 			ErrorCode:    http.StatusInternalServerError,
 			ErrorMessage: "GetCharImageID: " + err.Error(),
