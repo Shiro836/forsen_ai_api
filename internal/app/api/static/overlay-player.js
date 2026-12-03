@@ -43,9 +43,7 @@ window.OverlayPlayer = class OverlayPlayer {
             this._rafId = 0;
             if (!this._alive || this.activeTrackId === null) return;
             this._renderFrame();
-            if (this._alive && this.activeTrackId !== null) {
-                this._rafId = requestAnimationFrame(this._loop);
-            }
+            this._startLoop();
         };
     }
 

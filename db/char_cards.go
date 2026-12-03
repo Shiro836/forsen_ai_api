@@ -186,6 +186,9 @@ func (db *DB) GetCharCardByID(ctx context.Context, userID uuid.UUID, cardID uuid
 	}
 
 	card.CreatedAt = tools.UUIDToTime(card.ID)
+	if card.Data != nil {
+		card.ImageID = card.Data.ImageID
+	}
 
 	db.populateCardDataMedia(ctx, card.Data)
 
@@ -229,6 +232,9 @@ func (db *DB) GetCharCardByTwitchRewardNoPerms(ctx context.Context, twitchReward
 	}
 
 	card.CreatedAt = tools.UUIDToTime(card.ID)
+	if card.Data != nil {
+		card.ImageID = card.Data.ImageID
+	}
 
 	db.populateCardDataMedia(ctx, card.Data)
 
@@ -276,6 +282,9 @@ func (db *DB) GetCharCardByTwitchReward(ctx context.Context, userID uuid.UUID, t
 	}
 
 	card.CreatedAt = tools.UUIDToTime(card.ID)
+	if card.Data != nil {
+		card.ImageID = card.Data.ImageID
+	}
 
 	db.populateCardDataMedia(ctx, card.Data)
 
