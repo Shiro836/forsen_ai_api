@@ -59,20 +59,20 @@
 	</div>
 	{{ if .Items }}
 	<div id="voices-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 grid-flow-row gap-6 auto-rows-auto pt-4">
-		{{ range .Items }}
+		{{ range $i, $v := .Items }}
 		<div class="relative hover-lift border-2 rounded {{template "ui-border-clr"}} hover:border-slate-700 dark:hover:border-twitch-light w-60 h-60 flex flex-col items-center justify-center">
-			{{ if .IsNew }}
+			{{ if $v.IsNew }}
 			<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 text-[10px] leading-none font-bold uppercase tracking-wider rounded bg-emerald-600 text-white pointer-events-none">NEW</span>
 			{{ end }}
 			<div class="w-[100px] h-[100px] flex items-center justify-center overflow-hidden">
-				<img class="object-contain max-w-full max-h-full" src="/characters/{{ .ID }}/image?w=200" loading="lazy" />
+				<img class="object-contain max-w-full max-h-full" src="{{ charImg $v.ID 200 $v.ImageID }}" width="100" height="100" decoding="async" alt=""{{ if ge $i 8 }} loading="lazy"{{ end }} />
 			</div>
-			<div class="mt-2 text-center text-base font-semibold truncate w-52">{{ .Name }}</div>
+			<div class="mt-2 text-center text-base font-semibold truncate w-52">{{ $v.Name }}</div>
 			<div class="mt-2 flex items-center gap-2">
 				<button class="play-audio-btn px-3 py-1 text-xs border border-slate-400 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50"
-					data-src="/voices/{{ .Name }}/sample" data-loading="1">&#9654; Sample</button>
+					data-src="/voices/{{ $v.Name }}/sample" data-loading="1">&#9654; Sample</button>
 				<button type="button" class="copy-button px-3 py-1 text-xs border border-slate-400 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-					data-clipboard-text="{{ .Name }}: " data-copied-label="Copied">Copy</button>
+					data-clipboard-text="{{ $v.Name }}: " data-copied-label="Copied">Copy</button>
 			</div>
 		</div>
 		{{ end }}
@@ -107,7 +107,7 @@
 		<br />
 		<p class="text-base mt-2">If your streamer has TTS for all chat messages enabled, type <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">^^voice voice_name</code> in chat to pick your voice.</p>
     </div>
-	<details class="pt-2 pb-2">
+	<details class="pt-2 pb-2" hx-get="/voices/list/sounds" hx-trigger="toggle once" hx-target="#sounds-results" hx-swap="outerHTML">
 		<summary class="cursor-pointer text-xl font-medium select-none">
 			TTS Sounds ({{ .TotalSounds }})
 		</summary>
@@ -117,9 +117,9 @@
 				hx-get="/voices/list/sounds" hx-trigger="input changed delay:250ms, search"
 				hx-target="#sounds-results" hx-swap="outerHTML" hx-sync="this:replace" />
 		</div>
-		{{ template "voices-sounds-results" . }}
+		<div id="sounds-results" class="pt-2 text-xs text-gray-600 dark:text-gray-300">loading…</div>
 	</details>
-	<details class="pt-2 pb-2">
+	<details class="pt-2 pb-2" hx-get="/voices/list/filters" hx-trigger="toggle once" hx-target="#filters-results" hx-swap="outerHTML">
 		<summary class="cursor-pointer text-xl font-medium select-none">
 			TTS Filters ({{ .TotalFilters }})
 		</summary>
@@ -129,7 +129,7 @@
 				hx-get="/voices/list/filters" hx-trigger="input changed delay:250ms, search"
 				hx-target="#filters-results" hx-swap="outerHTML" hx-sync="this:replace" />
 		</div>
-		{{ template "voices-filters-results" . }}
+		<div id="filters-results" class="pt-2 text-xs text-gray-600 dark:text-gray-300">loading…</div>
 	</details>
 	<details class="pt-2 pb-2">
 		<summary class="cursor-pointer text-xl font-medium select-none">
@@ -151,24 +151,24 @@
 				data-src="/extra/old/sample" data-loading="1">{{"{old}"}} use old tts engine</button>
 		</div>
 	</details>
-	<details class="pt-2 pb-2">
+	<details class="pt-2 pb-2"{{ if .HasSinging }} hx-get="/voices/list/melodies" hx-trigger="toggle once" hx-target="#melodies-results" hx-swap="outerHTML"{{ end }}>
 		<summary class="cursor-pointer text-xl font-medium select-none">
-			TTS Singing 🔥 <span class="ml-1 inline-block px-2.5 py-0.5 text-xs font-black uppercase tracking-widest rounded text-white bg-gradient-to-r from-fuchsia-600 via-red-500 to-amber-400 ring-2 ring-amber-300 shadow-lg shadow-red-500/60 animate-pulse align-middle">NEW</span>
+			TTS Singing 🔥 <span class="ml-1 inline-block px-2.5 py-0.5 text-xs font-black uppercase tracking-widest rounded text-white bg-gradient-to-r from-fuchsia-600 via-red-500 to-amber-400 ring-2 ring-amber-300 shadow-lg shadow-red-500/60 motion-safe:animate-pulse align-middle">NEW</span>
 		</summary>
 		<div class="pt-4 text-base">
 			<code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{sing:1}"}}goatis: I eat raw meat everyday, morning evening and whole day {{"{.}"}}</code>
 			<br />
 			<code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{sing:20}"}}</code> by number, <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{sing}"}}</code> random.
 		</div>
-		{{ if gt .TotalMelodies 0 }}
+		{{ if .HasSinging }}
 		<div class="pt-3">
 			<input type="search" name="q" autocomplete="off" placeholder="search melodies"
 				class="{{template "input-class"}} px-3 py-1 text-sm w-64"
 				hx-get="/voices/list/melodies" hx-trigger="input changed delay:250ms, search"
 				hx-target="#melodies-results" hx-swap="outerHTML" hx-sync="this:replace" />
 		</div>
+		<div id="melodies-results" class="pt-2 text-xs text-gray-600 dark:text-gray-300">loading…</div>
 		{{ end }}
-		{{ template "voices-melodies-results" . }}
 	</details>
 
 	<div id="voices-filters" class="mt-6 pt-6 border-t {{template "ui-border-clr"}} flex flex-col gap-3">

@@ -7,6 +7,7 @@ require (
 	github.com/Its-donkey/kappopher v1.4.0
 	github.com/Masterminds/squirrel v1.5.4
 	github.com/ThreeDotsLabs/watermill v1.5.3
+	github.com/andybalholm/brotli v1.2.4
 	github.com/centrifugal/centrifuge-go v0.8.4
 	github.com/disintegration/imaging v1.6.2
 	github.com/gempir/go-twitch-irc/v4 v4.4.1
@@ -38,7 +39,6 @@ require (
 	github.com/Azure/go-ansiterm v0.0.0-20260917205352-e937bb47801a // indirect
 	github.com/ClickHouse/ch-go v0.74.0 // indirect
 	github.com/Microsoft/go-winio v0.6.2 // indirect
-	github.com/andybalholm/brotli v1.2.4 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/centrifugal/protocol v0.7.3 // indirect

@@ -4,8 +4,11 @@ import (
 	"app/db"
 	"app/pkg/ctxstore"
 	"embed"
+	"fmt"
+	stdhtml "html"
 	"html/template"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/google/uuid"
@@ -29,10 +32,35 @@ func init() {
 		"newSaveStatus":  newSaveStatus,
 		"textareaRows":   textareaRows,
 		"renderMarkdown": renderMarkdown,
+		"asset":          assetURL,
+		"obsIcon":        obsIcon,
+		"charImg":        charImgURL,
 	})
 	if err != nil {
 		panic(err)
 	}
+}
+
+func obsIcon(name, class string) template.HTML {
+	return template.HTML(fmt.Sprintf(
+		`<span class="obs-icon %s" style="--icon:url('%s')" aria-hidden="true"></span>`,
+		stdhtml.EscapeString(class),
+		stdhtml.EscapeString(assetURL("/static/obs-icons/light/"+name+".svg")),
+	))
+}
+
+func charImgURL(id uuid.UUID, w int, imageID string) string {
+	u := fmt.Sprintf("/characters/%s/image?w=%d", id, w)
+	if imageID != "" {
+		u += "&v=" + url.QueryEscape(imageID)
+	}
+	return u
+}
+
+func isHTMXTabRequest(r *http.Request) bool {
+	return r.Header.Get("HX-Request") == "true" &&
+		r.Header.Get("HX-Target") == "tab-content" &&
+		r.Header.Get("HX-History-Restore-Request") != "true"
 }
 
 // textareaRows estimates a full-height row count as a fallback for browsers
@@ -185,6 +213,15 @@ func (api *API) elem(getContent func(r *http.Request) template.HTML) http.Handle
 // If a user exists, it enriches the navbar with permissions; otherwise, it renders a basic layout.
 func (api *API) navPublic(getContent func(r *http.Request) template.HTML) http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("Vary", "HX-Request")
+		w.Header().Add("Vary", "HX-Target")
+
+		if isHTMXTabRequest(r) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_ = html.ExecuteTemplate(w, "tab-content", getContent(r))
+			return
+		}
+
 		user := ctxstore.GetUser(r.Context())
 
 		page := createPage(r)
@@ -224,15 +261,28 @@ func (api *API) navPublic(getContent func(r *http.Request) template.HTML) http.H
 
 func (api *API) nav(getContent func(r *http.Request) template.HTML) http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("Vary", "HX-Request")
+		w.Header().Add("Vary", "HX-Target")
+
 		user := ctxstore.GetUser(r.Context())
 
-		page := createPage(r)
-
 		if user == nil {
+			if r.Header.Get("HX-Request") == "true" {
+				w.Header().Set("HX-Redirect", "/")
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
 			submitPage(w, authPage(r))
-
 			return
 		}
+
+		if isHTMXTabRequest(r) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_ = html.ExecuteTemplate(w, "tab-content", getContent(r))
+			return
+		}
+
+		page := createPage(r)
 
 		userPermissions, err := api.db.GetUserPermissions(r.Context(), user.ID, db.PermissionStatusGranted)
 		if err != nil {

@@ -140,7 +140,7 @@
                             <span class="flex-1 font-semibold">Okayeg AI</span>
                             <span class="flex w-28 items-center gap-1.5">{{template "bits-diamond"}} 10</span>
                             <span class="w-24"><span class="relative block h-5 w-10 rounded-full bg-ttv-off dark:bg-ttv-off-d"><span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white"></span></span></span>
-                            <span class="flex w-24 items-center justify-end gap-2"><span class="rounded-full bg-ttv-btn px-3 py-1.5 font-semibold dark:bg-ttv-btn-d">Edit</span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/trash.svg" alt="Delete"><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/trash.svg" alt="Delete"></span>
+                            <span class="flex w-24 items-center justify-end gap-2"><span class="rounded-full bg-ttv-btn px-3 py-1.5 font-semibold dark:bg-ttv-btn-d">Edit</span>{{ obsIcon "trash" "h-4 w-4" }}</span>
                         </div>
                         <div class="relative mt-14 flex items-center gap-2">
                             <div class="absolute -top-10 left-0 z-10 rounded-md border border-twitch-dark bg-white px-3 py-2 text-sm font-bold text-slate-900 shadow-lg dark:border-twitch-light dark:bg-ttv-card-d dark:text-white">Press this<span class="absolute -bottom-[5px] left-5 h-2.5 w-2.5 rotate-45 border-b border-r border-twitch-dark bg-white dark:border-twitch-light dark:bg-ttv-card-d" aria-hidden="true"></span></div>
@@ -200,7 +200,7 @@
 
                         <div>
                             <div class="font-bold">Background Color</div>
-                            <div class="mt-1 flex items-center gap-1"><span class="h-7 w-9 rounded-l bg-twitch-dark"></span><span class="flex h-7 w-9 items-center justify-center rounded-r border border-ttv-input-border dark:border-ttv-input-border-d"><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/brush.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/brush.svg" alt=""></span></div>
+                            <div class="mt-1 flex items-center gap-1"><span class="h-7 w-9 rounded-l bg-twitch-dark"></span><span class="flex h-7 w-9 items-center justify-center rounded-r border border-ttv-input-border dark:border-ttv-input-border-d">{{ obsIcon "brush" "h-4 w-4" }}</span></div>
                         </div>
 
                         <div>
@@ -428,11 +428,11 @@
         <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">More guides</h2>
         <div class="mt-4 grid grid-cols-3 gap-4">
             <a class="block rounded-lg border {{template "ui-border-clr"}} p-5 hover:border-twitch-dark dark:hover:border-twitch-light" href="/" hx-get="/" hx-select="#guide" hx-target="#guide" hx-swap="outerHTML" hx-push-url="true" hx-sync="closest #guide:abort">
-                <span class="flex items-center gap-2 font-bold text-slate-900 dark:text-white"><img class="h-5 w-5" src="/static/obs-icons/obs-logo.svg" alt="">OBS setup</span>
+                <span class="flex items-center gap-2 font-bold text-slate-900 dark:text-white"><img class="h-5 w-5" src="{{ asset "/static/obs-icons/obs-logo.svg" }}" alt="">OBS setup</span>
                 <span class="mt-1 block text-sm text-slate-500 dark:text-slate-400">Add the browser source so BAJ AI shows up on stream.</span>
             </a>
             <a class="block rounded-lg border {{template "ui-border-clr"}} p-5 hover:border-twitch-dark dark:hover:border-twitch-light" href="/guide/audio" hx-get="/guide/audio" hx-select="#guide" hx-target="#guide" hx-swap="outerHTML" hx-push-url="true" hx-sync="closest #guide:abort">
-                <span class="flex items-center gap-2 font-bold text-slate-900 dark:text-white"><img class="h-5 w-5 dark:hidden" src="/static/obs-icons/light/audio.svg" alt=""><img class="hidden h-5 w-5 dark:block" src="/static/obs-icons/dark/audio.svg" alt="">Audio setup</span>
+                <span class="flex items-center gap-2 font-bold text-slate-900 dark:text-white">{{ obsIcon "audio" "h-5 w-5" }}Audio setup</span>
                 <span class="mt-1 block text-sm text-slate-500 dark:text-slate-400">Personal AI volume for you, separate from what viewers hear on stream.</span>
             </a>
             <a class="block rounded-lg border {{template "ui-border-clr"}} p-5 hover:border-twitch-dark dark:hover:border-twitch-light" href="/guide/legacy" hx-get="/guide/legacy" hx-select="#guide" hx-target="#guide" hx-swap="outerHTML" hx-push-url="true" hx-sync="closest #guide:abort">

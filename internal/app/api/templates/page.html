@@ -4,19 +4,13 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="{{ if .DarkTheme }}dark light{{ else }}light dark{{ end }}" />
     <meta name="description" content="BAJ AI for forsen bajs(no juicers). AI TTS for your twitch channel" />
 
     <title>{{ .Title }}</title>
 
-    <script src="/static/htmx.min.js"></script>
-    <script src="/static/htmx-path-params.js"></script>
-    <script src="/static/htmx-json-enc.js"></script>
-
-    <link href="/static/tailwind.css" rel="stylesheet">
-
-    <script src="/static/clipboard.min.js"></script>
-
-    <script src="/static/recorder.js"></script>
+    <link href="{{ asset "/static/tailwind.css" }}" rel="stylesheet">
+    <script src="{{ asset "/static/htmx.min.js" }}" defer fetchpriority="high"></script>
 </head>
 
 <body class="antialiased text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 pb-16">
@@ -25,21 +19,21 @@
             <div class="w-full max-w-screen-xl relative mx-auto px-6">
                 <div class="flex justify-between p-4 items-center">
                     <a class="flex justify-start items-center" href="/">
-                        <img src="/static/logo.jpg" width="32" height="32" />
+                        <img src="{{ asset "/static/logo.jpg" }}" width="32" height="32" alt="BAJ AI" />
                         <div class="pl-3 text-2xl font-bold">BAJ AI</div>
                     </a>
                     <div class="flex justify-end items-center">
                         <div class="flex justify-end items-center">
                             <div class="flex justify-end items-center pr-2">
                                 <button title="Switch Theme" id="light_switch" class="flex flex-col {{template "button-1"}} justify-center py-2 px-4">
-                                    <svg class="dark:hidden" width="16" height="16" xmlns="http://www.w3.org/2000/svg">
+                                    <svg class="dark:hidden" width="16" height="16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                                         <path class="fill-current"
                                             d="M7 0h2v2H7zM12.88 1.637l1.414 1.415-1.415 1.413-1.413-1.414zM14 7h2v2h-2zM12.95 14.433l-1.414-1.413 1.413-1.415 1.415 1.414zM7 14h2v2H7zM2.98 14.364l-1.413-1.415 1.414-1.414 1.414 1.415zM0 7h2v2H0zM3.05 1.706 4.463 3.12 3.05 4.535 1.636 3.12z" />
                                         <path class="fill-current"
                                             d="M8 4C5.8 4 4 5.8 4 8s1.8 4 4 4 4-1.8 4-4-1.8-4-4-4Z" />
                                     </svg>
                                     <svg class="hidden dark:block" width="16" height="16"
-                                        xmlns="http://www.w3.org/2000/svg">
+                                        xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                                         <path class="fill-current"
                                             d="M6.2 1C3.2 1.8 1 4.6 1 7.9 1 11.8 4.2 15 8.1 15c3.3 0 6-2.2 6.9-5.2C9.7 11.2 4.8 6.3 6.2 1Z" />
                                         <path class="fill-current"
@@ -48,9 +42,9 @@
                                 </button>
                             </div>
                             <a title="GitHub" class="flex {{template "button-1"}} items-center py-2 px-4"
-                                target="_blank" href="https://github.com/Shiro836/forsen_ai_api">
+                                target="_blank" rel="noopener noreferrer" href="https://github.com/Shiro836/forsen_ai_api">
                                 <svg class="fill-current" width="16" height="16" xmlns="http://www.w3.org/2000/svg"
-                                    viewBox="0 0 20 20">
+                                    viewBox="0 0 20 20" aria-hidden="true">
                                     <path
                                         d="M10 0a10 10 0 0 0-3.16 19.49c.5.1.68-.22.68-.48l-.01-1.7c-2.78.6-3.37-1.34-3.37-1.34-.46-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.1-.65.35-1.09.63-1.34-2.22-.25-4.55-1.11-4.55-4.94 0-1.1.39-1.99 1.03-2.69a3.6 3.6 0 0 1 .1-2.64s.84-.27 2.75 1.02a9.58 9.58 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.37.2 2.4.1 2.64.64.7 1.03 1.6 1.03 2.69 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85l-.01 2.75c0 .26.18.58.69.48A10 10 0 0 0 10 0">
                                     </path>
@@ -61,7 +55,7 @@
                         <button id="logout" class="flex justify-start {{template "button-1"}} font-bold py-2 px-4
                             rounded inline-flex items-center ml-6 pl-6">
                             <svg class="" width="16" height="16" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                viewBox="0 0 18 16">
+                                viewBox="0 0 18 16" aria-hidden="true">
                                 <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"
                                     stroke-width="2"
                                     d="M1 8h11m0 0L8 4m4 4-4 4m4-11h3a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-3"></path>
@@ -80,237 +74,26 @@
         </div>
     </div>
 
-    <style>
-        .tooltip {
-            visibility: hidden;
-            position: absolute;
+    <script type="speculationrules">
+        {
+            "prefetch": [{
+                "where": {
+                    "and": [
+                        { "href_matches": "/*" },
+                        { "not": { "href_matches": "/login" } },
+                        { "not": { "href_matches": "/logout" } },
+                        { "not": { "href_matches": "/restart" } },
+                        { "not": { "href_matches": "/control/*" } },
+                        { "not": { "href_matches": "/ws/*" } },
+                        { "not": { "href_matches": "/ws-audio/*" } },
+                        { "not": { "href_matches": "/grafana*" } },
+                        { "not": { "selector_matches": "[hx-get]" } }
+                    ]
+                },
+                "eagerness": "moderate"
+            }]
         }
-
-        .has-tooltip:hover .tooltip {
-            visibility: visible;
-            z-index: 50;
-        }
-
-        .dark ::selection {
-            background: #A970FF;
-        }
-
-        html {
-            overflow-y: scroll;
-            /* scrollbar-gutter: stable; */
-            /* fix your shit, stupid browsers */
-            scrollbar-width: thin;
-
-            scrollbar-color: #8d8d8d transparent;
-        }
-
-        .dark {
-            scrollbar-color: #A970FF transparent;
-        }
-
-        #tabs .tab-active {
-            border-color: rgb(51 65 85); /* slate-700 */
-        }
-
-        .dark #tabs .tab-active {
-            border-color: #A970FF; /* twitch-light */
-        }
-
-        .htmx-request {
-            opacity: 0.5;
-            cursor: wait;
-        }
-
-        button,
-        a {
-            transition: border-color .15s ease, background-color .15s ease, color .15s ease, opacity .15s ease, transform .1s ease;
-        }
-
-        button:active {
-            transform: scale(.97);
-        }
-
-        @keyframes content-fade-in {
-            from {
-                opacity: 0;
-                transform: translateY(4px);
-            }
-
-            to {
-                opacity: 1;
-                transform: none;
-            }
-        }
-
-        #tab-content {
-            animation: content-fade-in .18s ease-out;
-        }
-
-        #messages_box tr {
-            animation: content-fade-in .2s ease-out;
-        }
-
-        .tooltip {
-            opacity: 0;
-            transition: opacity .15s ease .075s;
-        }
-
-        .has-tooltip:hover .tooltip {
-            opacity: 1;
-        }
-
-        .hover-lift {
-            transition: transform .15s ease, border-color .15s ease;
-        }
-
-        .hover-lift:hover {
-            transform: translateY(-3px);
-        }
-
-        .auto-grow {
-            field-sizing: content;
-        }
-
-        .chat-md {
-            overflow-wrap: anywhere;
-            line-height: 1.5;
-        }
-
-        .chat-md > :first-child {
-            margin-top: 0;
-        }
-
-        .chat-md > :last-child {
-            margin-bottom: 0;
-        }
-
-        .chat-md p,
-        .chat-md ul,
-        .chat-md ol,
-        .chat-md pre,
-        .chat-md blockquote,
-        .chat-md table {
-            margin: 0.45rem 0;
-        }
-
-        .chat-md h1,
-        .chat-md h2,
-        .chat-md h3,
-        .chat-md h4 {
-            font-weight: 700;
-            margin: 0.65rem 0 0.3rem;
-            line-height: 1.3;
-        }
-
-        .chat-md h1 { font-size: 1.05rem; }
-        .chat-md h2 { font-size: 0.975rem; }
-        .chat-md h3, .chat-md h4 { font-size: 0.9rem; }
-
-        .chat-md ul {
-            list-style-type: disc;
-            padding-left: 1.25rem;
-        }
-
-        .chat-md ol {
-            list-style-type: decimal;
-            padding-left: 1.25rem;
-        }
-
-        .chat-md li {
-            margin: 0.2rem 0;
-        }
-
-        .chat-md li > ul,
-        .chat-md li > ol {
-            margin: 0.2rem 0;
-        }
-
-        .chat-md strong {
-            font-weight: 700;
-        }
-
-        .chat-md code {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 0.85em;
-            padding: 0.1rem 0.3rem;
-            border-radius: 0.25rem;
-            background: rgba(148, 163, 184, 0.2);
-        }
-
-        .chat-md pre {
-            overflow-x: auto;
-            padding: 0.5rem 0.65rem;
-            border-radius: 0.25rem;
-            border: 1px solid rgba(148, 163, 184, 0.3);
-            background: rgba(15, 23, 42, 0.06);
-        }
-
-        .dark .chat-md pre {
-            background: rgba(15, 23, 42, 0.65);
-            border-color: rgba(148, 163, 184, 0.2);
-        }
-
-        .chat-md pre code {
-            padding: 0;
-            background: transparent;
-            font-size: 0.8rem;
-        }
-
-        .chat-md blockquote {
-            border-left: 3px solid rgb(148 163 184);
-            padding-left: 0.65rem;
-            opacity: 0.9;
-        }
-
-        .dark .chat-md blockquote {
-            border-left-color: #A970FF;
-        }
-
-        .chat-md a {
-            text-decoration: underline;
-            text-underline-offset: 2px;
-        }
-
-        .dark .chat-md a {
-            color: #A970FF;
-        }
-
-        .chat-md hr {
-            border: 0;
-            border-top: 1px solid rgba(148, 163, 184, 0.3);
-            margin: 0.6rem 0;
-        }
-
-        .chat-md table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.8rem;
-        }
-
-        .chat-md th,
-        .chat-md td {
-            border: 1px solid rgba(148, 163, 184, 0.3);
-            padding: 0.25rem 0.45rem;
-            text-align: left;
-        }
-
-        .chat-md th {
-            font-weight: 700;
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-
-            *,
-            ::before,
-            ::after,
-            ::view-transition-group(*),
-            ::view-transition-old(*),
-            ::view-transition-new(*) {
-                animation-duration: .01ms !important;
-                transition-duration: .01ms !important;
-            }
-        }
-    </style>
+    </script>
 
     <script>
         function updateActiveTab() {
@@ -362,8 +145,10 @@
         document.getElementById("light_switch").addEventListener("click", function () {
             const root = document.documentElement;
             function toggle() {
-                root.classList.toggle("dark");
-                document.cookie = "theme=" + (root.classList.contains("dark") ? "dark" : "light") + " ; expires=Fri, 31 Dec 9999 23:59:59 GMT ; path=/ ;";
+                const dark = root.classList.toggle("dark");
+                const meta = document.querySelector('meta[name="color-scheme"]');
+                if (meta) meta.content = dark ? "dark light" : "light dark";
+                document.cookie = "theme=" + (dark ? "dark" : "light") + " ; expires=Fri, 31 Dec 9999 23:59:59 GMT ; path=/ ;";
             }
             // A CSS transition on every element re-resolves the whole tree each frame
             // (~200ms/frame on the characters page); a view transition crossfades two
@@ -377,21 +162,58 @@
     </script>
 
     <script>
-        if (window.ClipboardJS) {
-            const cb = new ClipboardJS('.copy-button');
-            cb.on('success', function (e) {
-                const btn = e.trigger;
-                if (!btn || !btn.dataset.copiedLabel) return;
+        (function () {
+            const timers = new WeakMap();
+
+            function legacyCopy(text) {
+                const prev = document.activeElement;
+                const el = Object.assign(document.createElement('textarea'), { value: text });
+                el.setAttribute('readonly', '');
+                el.style.cssText = 'position:fixed;inset-block-start:0;opacity:0';
+                document.body.append(el);
+                el.select();
+                try {
+                    return document.execCommand('copy');
+                } finally {
+                    el.remove();
+                    if (prev && prev.focus) prev.focus({ preventScroll: true });
+                }
+            }
+
+            async function copyText(text) {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    return true;
+                } catch {
+                    return legacyCopy(text);
+                }
+            }
+
+            document.addEventListener('click', async function (e) {
+                const btn = e.target.closest('.copy-button');
+                if (!btn) return;
+
+                let text = btn.getAttribute('data-clipboard-text');
+                if (text === null) {
+                    const sel = btn.getAttribute('data-clipboard-target');
+                    const target = sel ? document.querySelector(sel) : null;
+                    if (!target) return;
+                    text = target.matches('input, textarea') ? target.value : target.textContent.trim();
+                }
+                if (!text) return;
+
+                if (!(await copyText(text))) return;
+                if (!btn.dataset.copiedLabel) return;
                 if (!btn.dataset.copyLabel) btn.dataset.copyLabel = btn.textContent;
-                clearTimeout(btn._copyTimer);
+                clearTimeout(timers.get(btn));
                 btn.textContent = btn.dataset.copiedLabel;
                 btn.classList.add('border-emerald-600', 'text-emerald-600', 'dark:border-emerald-400', 'dark:text-emerald-400');
-                btn._copyTimer = setTimeout(function () {
+                timers.set(btn, setTimeout(function () {
                     btn.textContent = btn.dataset.copyLabel;
                     btn.classList.remove('border-emerald-600', 'text-emerald-600', 'dark:border-emerald-400', 'dark:text-emerald-400');
-                }, 1200);
+                }, 1200));
             });
-        }
+        })();
     </script>
 
     {{ if .LogoutButton }}

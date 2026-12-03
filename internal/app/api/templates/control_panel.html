@@ -78,6 +78,12 @@
         var root = document.getElementById('panel_root');
         var live = document.getElementById('panel_live');
         var hist = document.getElementById('panel_history');
+        var table = document.getElementById('messages_box');
+        var decoder = new TextDecoder('utf-8');
+        var ws = null;
+        var reconnectTimer = null;
+        var closed = false;
+
         tabs.querySelectorAll('button').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 var which = btn.dataset.tab;
@@ -90,309 +96,249 @@
                 // only the card feed wants a fixed width to wrap text against
                 root.classList.toggle('w-full', which === 'history');
                 root.classList.toggle('pr-6', which === 'history');
+                if (which === 'history') {
+                    document.body.dispatchEvent(new Event('history-refresh'));
+                }
             });
         });
-    })();
 
-    function set_connected_true() {
-        document.getElementById('connected_indicator').classList.remove('hidden');
-        document.getElementById('disconnected_indicator').classList.add('hidden');
-    }
-    function set_connected_false() {
-        document.getElementById('connected_indicator').classList.add('hidden');
-        document.getElementById('disconnected_indicator').classList.remove('hidden');
-    }
-
-    function base64ToArrayBuffer(base64) {
-        var binaryString = window.atob(base64);
-        var len = binaryString.length;
-        var bytes = new Uint8Array(len);
-        for (var i = 0; i < len; i++) {
-            bytes[i] = binaryString.charCodeAt(i);
+        function sendWS(payload) {
+            try {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify(payload));
+                }
+            } catch (e) {
+                console.error('failed to send ws action', e);
+            }
         }
 
-        return bytes.buffer;
-    }
+        var reloadBtn = document.getElementById('reload_overlay_btn');
+        if (reloadBtn) {
+            reloadBtn.addEventListener('click', function () {
+                sendWS({ action: 'reload_overlay' });
+            });
+        }
 
-    function connect() {
-        ws = new WebSocket(`wss://${window.location.host + "/control/ws/{{ .User.TwitchUserID }}"}`);
-        ws.binaryType = 'arraybuffer'
+        var cleanBtn = document.getElementById('clean_overlay_btn');
+        if (cleanBtn) {
+            cleanBtn.addEventListener('click', function () {
+                sendWS({ action: 'clean_overlay' });
+            });
+        }
 
-        ws.onopen = function () {
-            console.log('Socket is open!');
-            set_connected_true();
+        table.addEventListener('click', function (e) {
+            var btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+            sendWS({ id: btn.dataset.id, action: btn.dataset.action });
+        });
 
-            var reloadBtn = document.getElementById('reload_overlay_btn');
-            if (reloadBtn) {
-                reloadBtn.onclick = function () {
-                    try {
-                        if (ws && ws.readyState === WebSocket.OPEN) {
-                            ws.send(JSON.stringify({
-                                'action': 'reload_overlay'
-                            }));
-                        }
-                    } catch (e) {
-                        console.error('failed to send reload_overlay', e);
-                    }
-                };
+        function teardown() {
+            if (closed) return;
+            closed = true;
+            clearTimeout(reconnectTimer);
+            if (ws) {
+                try { ws.close(); } catch (e) { }
+                ws = null;
             }
+            document.body.removeEventListener('htmx:beforeCleanupElement', onCleanup);
+        }
 
-            // Bind clean overlay button on every successful connection (handles reconnects)
-            var cleanBtn = document.getElementById('clean_overlay_btn');
-            if (cleanBtn) {
-                cleanBtn.onclick = function () {
-                    try {
-                        if (ws && ws.readyState === WebSocket.OPEN) {
-                            ws.send(JSON.stringify({
-                                'action': 'clean_overlay'
-                            }));
-                        }
-                    } catch (e) {
-                        console.error('failed to send clean_overlay', e);
-                    }
-                };
+        function onCleanup(evt) {
+            if (evt.target === root || evt.target.contains(root)) {
+                teardown();
             }
+        }
+        document.body.addEventListener('htmx:beforeCleanupElement', onCleanup);
 
-            checkPageClosed = function () {
-                if (document.getElementById('control_panel_activity_checker') === null) {
-                    console.log('detected that page is closed, closing socket');
-                    ws.close();
-                    return;
-                }
+        function setConnected(ok) {
+            var conn = document.getElementById('connected_indicator');
+            var disc = document.getElementById('disconnected_indicator');
+            if (!conn || !disc) return;
+            conn.classList.toggle('hidden', !ok);
+            disc.classList.toggle('hidden', ok);
+        }
 
-                setTimeout(checkPageClosed, 500);
-            };
-
-            checkPageClosed();
-        };
-
-        ws.onerror = function (err) {
-            console.error('Socket encountered error: ', err.message, 'Closing socket');
-            ws.close();
-        };
-
-        ws.onclose = function (e) {
-            console.log('Socket is closed.', e.reason);
-
-            if (document.getElementById('control_panel_activity_checker') === null) {
-                console.log('page is closed')
-                return
+        function base64ToArrayBuffer(base64) {
+            var binaryString = window.atob(base64);
+            var len = binaryString.length;
+            var bytes = new Uint8Array(len);
+            for (var i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
             }
+            return bytes.buffer;
+        }
 
-            console.log('Reconnect will be attempted in 1 second.')
-
-            set_connected_false();
-
-            setTimeout(function () {
-                connect();
-            }, 1000);
-        };
-
-        ws.onmessage = function (event) {
-            let uint8Array = new Uint8Array(event.data);
-
-            let decoder = new TextDecoder('utf-8');
-            let utf8String = decoder.decode(uint8Array);
-
-            if (utf8String === 'ping') {
-                console.log('ping received');
-                return;
-            }
-
-            msg = JSON.parse(utf8String);
-            console.log(msg);
-            document.body.dispatchEvent(new Event('history-refresh'));
-
-            if (msg['clear_all'] === true) {
-                document.getElementById('messages_box').innerHTML = '';
-            }
-
-            table = document.getElementById('messages_box');
-
-            // request/response are viewer-controlled text — must never go through innerHTML.
-            // spans (optional) are rune ranges to highlight as filtered.
-            function textDiv(text, spans) {
-                let div = document.createElement('div');
-                div.className = 'break-words max-w-[400px]';
-                if (!spans || spans.length === 0) {
-                    div.textContent = text;
-                    return div;
-                }
-                const chars = Array.from(text);
-                let pos = 0;
-                for (const s of spans) {
-                    if (s.start > pos) {
-                        div.appendChild(document.createTextNode(chars.slice(pos, s.start).join('')));
-                    }
-                    const mark = document.createElement('span');
-                    mark.style.cssText = 'background-color: rgba(239,68,68,0.35); border-radius: 2px;';
-                    mark.textContent = chars.slice(s.start, s.end).join('');
-                    div.appendChild(mark);
-                    pos = s.end;
-                }
-                if (pos < chars.length) {
-                    div.appendChild(document.createTextNode(chars.slice(pos).join('')));
-                }
+        // request/response are viewer-controlled text — must never go through innerHTML.
+        // spans (optional) are rune ranges to highlight as filtered.
+        function textDiv(text, spans) {
+            var div = document.createElement('div');
+            div.className = 'break-words max-w-[400px]';
+            if (!spans || spans.length === 0) {
+                div.textContent = text;
                 return div;
             }
-
-            function renderType(cell, type, bits) {
-                cell.replaceChildren();
-                if (bits > 0) {
-                    const paid = document.createElement('span');
-                    paid.className = 'inline-flex items-center gap-1 mr-1';
-                    paid.innerHTML = '{{template "bits-diamond"}}';
-                    const amount = document.createElement('span');
-                    amount.textContent = bits;
-                    paid.appendChild(amount);
-                    cell.appendChild(paid);
+            var chars = Array.from(text);
+            var pos = 0;
+            for (var i = 0; i < spans.length; i++) {
+                var s = spans[i];
+                if (s.start > pos) {
+                    div.appendChild(document.createTextNode(chars.slice(pos, s.start).join('')));
                 }
-                cell.appendChild(document.createTextNode(type));
+                var mark = document.createElement('span');
+                mark.style.cssText = 'background-color: rgba(239,68,68,0.35); border-radius: 2px;';
+                mark.textContent = chars.slice(s.start, s.end).join('');
+                div.appendChild(mark);
+                pos = s.end;
             }
-
-            // Helper function to render images into a cell
-            function renderImages(cell, imageUrls, useAbsolute) {
-                cell.innerHTML = '';
-                if (Array.isArray(imageUrls)) {
-                    for (let k = 0; k < imageUrls.length; k++) {
-                        let imgUrl = imageUrls[k];
-                        let absUrl = useAbsolute ? (window.location.origin + imgUrl) : imgUrl;
-                        let imgElem = document.createElement('img');
-                        imgElem.src = absUrl;
-                        imgElem.style.maxWidth = '512px';
-                        imgElem.style.maxHeight = '512px';
-                        imgElem.style.marginRight = '8px';
-                        imgElem.style.marginLeft = '8px';
-                        cell.appendChild(imgElem);
-                    }
-                }
+            if (pos < chars.length) {
+                div.appendChild(document.createTextNode(chars.slice(pos).join('')));
             }
+            return div;
+        }
 
-            // Helper to render image visibility status below action buttons
-            function updateImagesStatus(id, showImages) {
-                const container = document.getElementById('images_status_' + id);
-                if (!container) {
+        function renderType(cell, type, bits) {
+            cell.replaceChildren();
+            if (bits > 0) {
+                var paid = document.createElement('span');
+                paid.className = 'inline-flex items-center gap-1 mr-1';
+                paid.innerHTML = '{{template "bits-diamond"}}';
+                var amount = document.createElement('span');
+                amount.textContent = bits;
+                paid.appendChild(amount);
+                cell.appendChild(paid);
+            }
+            cell.appendChild(document.createTextNode(type));
+        }
+
+        function renderImages(cell, imageUrls, useAbsolute) {
+            var list = Array.isArray(imageUrls) ? imageUrls : [];
+            var key = list.join('\n');
+            if (cell.dataset.urls === key) return;
+            cell.dataset.urls = key;
+            cell.replaceChildren();
+            for (var k = 0; k < list.length; k++) {
+                var imgUrl = list[k];
+                var absUrl = useAbsolute ? (window.location.origin + imgUrl) : imgUrl;
+                var imgElem = document.createElement('img');
+                imgElem.src = absUrl;
+                imgElem.loading = 'lazy';
+                imgElem.decoding = 'async';
+                imgElem.style.maxWidth = '512px';
+                imgElem.style.maxHeight = '512px';
+                imgElem.style.marginRight = '8px';
+                imgElem.style.marginLeft = '8px';
+                cell.appendChild(imgElem);
+            }
+        }
+
+        function updateImagesStatus(id, showImages) {
+            var container = document.getElementById('images_status_' + id);
+            if (!container) return;
+            var isShown = showImages === true;
+            var state = isShown ? '1' : '0';
+            if (container.dataset.shown === state) return;
+            container.dataset.shown = state;
+            container.className = 'flex items-center pt-1';
+            var color = isShown ? '#16a34a' : '#dc2626';
+            container.innerHTML = '' +
+                '<svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewBox="0 0 24 24" fill="none" style="color: ' + color + '">' +
+                '<path d="M1 12C1 12 5 5 12 5C19 5 23 12 23 12C23 12 19 19 12 19C5 19 1 12 1 12Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+                '<circle cx="12" cy="12" r="3" fill="currentColor"/>' +
+                '</svg>' +
+                '<div class="pl-2 text-sm">' + (isShown ? 'Images are shown' : 'Images are hidden') + '</div>';
+        }
+
+        function connect() {
+            if (closed || !document.body.contains(root)) return;
+            ws = new WebSocket(`wss://${window.location.host + "/control/ws/{{ .User.TwitchUserID }}"}`);
+            ws.binaryType = 'arraybuffer';
+
+            ws.onopen = function () {
+                setConnected(true);
+            };
+
+            ws.onerror = function (err) {
+                console.error('Socket encountered error: ', err.message, 'Closing socket');
+                ws.close();
+            };
+
+            ws.onclose = function () {
+                if (closed || !document.body.contains(root)) {
+                    teardown();
                     return;
                 }
-                const isShown = showImages === true;
-                container.className = 'flex items-center pt-1';
-                const color = isShown ? '#16a34a' : '#dc2626';
-                container.innerHTML = '' +
-                    '<svg xmlns="http://www.w3.org/2000/svg" width="20px" height="20px" viewBox="0 0 24 24" fill="none" style="color: ' + color + '">' +
-                    '<path d="M1 12C1 12 5 5 12 5C19 5 23 12 23 12C23 12 19 19 12 19C5 19 1 12 1 12Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
-                    '<circle cx="12" cy="12" r="3" fill="currentColor"/>' +
-                    '</svg>' +
-                    '<div class="pl-2 text-sm">' + (isShown ? 'Images are shown' : 'Images are hidden') + '</div>';
-            }
+                setConnected(false);
+                reconnectTimer = setTimeout(connect, 1000);
+            };
 
-            updates = msg['updates']
-            for (let i = 0; i < updates.length; i++) {
-                action = updates[i]['action'];
-                data = updates[i]['data'];
+            ws.onmessage = function (event) {
+                var utf8String = decoder.decode(new Uint8Array(event.data));
+                if (utf8String === 'ping') return;
 
-                data = JSON.parse(decoder.decode(base64ToArrayBuffer(data)));
-                console.log(data);
-
-                let id = data['id'];
-
-                switch (action) {
-                    case 0: // delete
-                        var row = document.getElementById(id);
-                        if (row !== null) {
-                            row.parentNode.removeChild(row);
-                        }
-
-                        break;
-                    case 1: // upsert
-                        var row = document.getElementById(id)
-                        if (row === null) {
-                            row = table.insertRow(-1);
-                            row.id = id;
-
-                            row.insertCell(-1).appendChild(textDiv(data['requested_by'], data['requester_filtered']));
-                            renderType(row.insertCell(-1), data['type'], data['bits']);
-                            row.insertCell(-1).textContent = data['char_name'];
-                            row.insertCell(-1).appendChild(textDiv(data['request'], data['request_filtered']));
-                            row.insertCell(-1).appendChild(textDiv(data['response'], data['filtered_text']));
-                            row.insertCell(-1).textContent = data['status'];
-                            row.insertCell(-1).innerHTML = '<div class="flex flex-col space-y-1">' +
-                                '<button id="delete_' + id + '" class="{{template "button-2"}} py-1 px-3 text-sm w-min">Delete</button>' +
-                                '<button id="show_' + id + '" class="{{template "button-2"}} py-1 px-3 text-sm w-min">Show Images</button>' +
-                                '<button id="hide_' + id + '" class="{{template "button-2"}} py-1 px-3 text-sm w-min">Hide Images</button>' +
-                                '<div id="images_status_' + id + '" class="flex items-center pt-1"></div>' +
-                                '</div>';
-                            // Render images as <img> tags with absolute URLs in the last cell
-                            let imagesCell = row.insertCell(-1);
-                            renderImages(imagesCell, data['image_urls'], true);
-                            updateImagesStatus(id, data['show_images']);
-
-                            for (let j = 0; j < 8; j++) {
-                                row.cells[j].className = '{{template "ui-border-clr"}} border-r border-t'
-                            }
-                            row.cells[7].className = '{{template "ui-border-clr"}} border-l border-t'
-                        }
-                        else {
-                            row.cells[0].replaceChildren(textDiv(data['requested_by'], data['requester_filtered']));
-                            renderType(row.cells[1], data['type'], data['bits']);
-                            row.cells[2].textContent = data['char_name'];
-                            row.cells[3].replaceChildren(textDiv(data['request'], data['request_filtered']));
-                            row.cells[4].replaceChildren(textDiv(data['response'], data['filtered_text']));
-                            row.cells[5].textContent = data['status'];
-                            row.cells[6].innerHTML = '<div class="flex flex-col space-y-1">' +
-                                '<button id="delete_' + id + '" class="{{template "button-2"}} py-1 px-3 text-sm w-min">Delete</button>' +
-                                '<button id="show_' + id + '" class="{{template "button-2"}} py-1 px-3 text-sm w-min">Show Images</button>' +
-                                '<button id="hide_' + id + '" class="{{template "button-2"}} py-1 px-3 text-sm w-min">Hide Images</button>' +
-                                '<div id="images_status_' + id + '" class="flex items-center pt-1"></div>' +
-                                '</div>';
-                            // Render images as <img> tags (relative URLs) in the last cell
-                            renderImages(row.cells[7], data['image_urls'], false);
-                            updateImagesStatus(id, data['show_images']);
-                        }
-
-                        // Remove existing listeners before adding new ones to prevent duplicates
-                        const deleteBtn = document.getElementById('delete_' + id);
-                        const showBtn = document.getElementById('show_' + id);
-                        const hideBtn = document.getElementById('hide_' + id);
-
-                        // Clone elements to remove all event listeners
-                        const newDeleteBtn = deleteBtn.cloneNode(true);
-                        const newShowBtn = showBtn.cloneNode(true);
-                        const newHideBtn = hideBtn.cloneNode(true);
-
-                        // Replace elements with clean clones
-                        deleteBtn.parentNode.replaceChild(newDeleteBtn, deleteBtn);
-                        showBtn.parentNode.replaceChild(newShowBtn, showBtn);
-                        hideBtn.parentNode.replaceChild(newHideBtn, hideBtn);
-
-                        // Add fresh event listeners
-                        newDeleteBtn.addEventListener('click', function () {
-                            ws.send(JSON.stringify({
-                                'id': id,
-                                'action': 'delete',
-                            }));
-                        });
-
-                        newShowBtn.addEventListener('click', function () {
-                            ws.send(JSON.stringify({
-                                'id': id,
-                                'action': 'show_images',
-                            }));
-                        });
-
-                        newHideBtn.addEventListener('click', function () {
-                            ws.send(JSON.stringify({
-                                'id': id,
-                                'action': 'hide_images',
-                            }));
-                        });
-
-                        break;
+                var msg = JSON.parse(utf8String);
+                if (!hist.classList.contains('hidden')) {
+                    document.body.dispatchEvent(new Event('history-refresh'));
                 }
-            }
 
-            console.log(msg);
-        };
-    }
+                if (msg['clear_all'] === true) {
+                    table.replaceChildren();
+                }
 
-    connect();
+                var updates = msg['updates'];
+                for (var i = 0; i < updates.length; i++) {
+                    var action = updates[i]['action'];
+                    var data = JSON.parse(decoder.decode(base64ToArrayBuffer(updates[i]['data'])));
+                    var id = data['id'];
+
+                    switch (action) {
+                        case 0: // delete
+                            var delRow = document.getElementById(id);
+                            if (delRow !== null) {
+                                delRow.remove();
+                            }
+                            break;
+                        case 1: // upsert
+                            var row = document.getElementById(id);
+                            if (row === null) {
+                                row = table.insertRow(-1);
+                                row.id = id;
+
+                                row.insertCell(-1).appendChild(textDiv(data['requested_by'], data['requester_filtered']));
+                                renderType(row.insertCell(-1), data['type'], data['bits']);
+                                row.insertCell(-1).textContent = data['char_name'];
+                                row.insertCell(-1).appendChild(textDiv(data['request'], data['request_filtered']));
+                                row.insertCell(-1).appendChild(textDiv(data['response'], data['filtered_text']));
+                                row.insertCell(-1).textContent = data['status'];
+                                row.insertCell(-1).innerHTML = '<div class="flex flex-col space-y-1">' +
+                                    '<button type="button" data-action="delete" data-id="' + id + '" class="{{template "button-2"}} py-1 px-3 text-sm w-min">Delete</button>' +
+                                    '<button type="button" data-action="show_images" data-id="' + id + '" class="{{template "button-2"}} py-1 px-3 text-sm w-min">Show Images</button>' +
+                                    '<button type="button" data-action="hide_images" data-id="' + id + '" class="{{template "button-2"}} py-1 px-3 text-sm w-min">Hide Images</button>' +
+                                    '<div id="images_status_' + id + '" class="flex items-center pt-1"></div>' +
+                                    '</div>';
+                                var imagesCell = row.insertCell(-1);
+                                renderImages(imagesCell, data['image_urls'], true);
+                                updateImagesStatus(id, data['show_images']);
+
+                                for (var j = 0; j < 8; j++) {
+                                    row.cells[j].className = '{{template "ui-border-clr"}} border-r border-t';
+                                }
+                                row.cells[7].className = '{{template "ui-border-clr"}} border-l border-t';
+                            } else {
+                                row.cells[0].replaceChildren(textDiv(data['requested_by'], data['requester_filtered']));
+                                renderType(row.cells[1], data['type'], data['bits']);
+                                row.cells[2].textContent = data['char_name'];
+                                row.cells[3].replaceChildren(textDiv(data['request'], data['request_filtered']));
+                                row.cells[4].replaceChildren(textDiv(data['response'], data['filtered_text']));
+                                row.cells[5].textContent = data['status'];
+                                renderImages(row.cells[7], data['image_urls'], false);
+                                updateImagesStatus(id, data['show_images']);
+                            }
+                            break;
+                    }
+                }
+            };
+        }
+
+        connect();
+    })();
 </script>

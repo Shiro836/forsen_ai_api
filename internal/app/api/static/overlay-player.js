@@ -30,6 +30,8 @@ window.OverlayPlayer = class OverlayPlayer {
         this.lastActiveEl = null;
 
         this._alive = true;
+        this._rafId = 0;
+        this._decoder = new TextDecoder('utf-8');
         // line wrapping changes on resize, so the karaoke window must re-scroll
         // to the active word at its new position
         this._onResize = () => {
@@ -37,16 +39,32 @@ window.OverlayPlayer = class OverlayPlayer {
         };
         window.addEventListener('resize', this._onResize);
 
-        const loop = () => {
-            if (!this._alive) return;
+        this._loop = () => {
+            this._rafId = 0;
+            if (!this._alive || this.activeTrackId === null) return;
             this._renderFrame();
-            requestAnimationFrame(loop);
+            if (this._alive && this.activeTrackId !== null) {
+                this._rafId = requestAnimationFrame(this._loop);
+            }
         };
-        requestAnimationFrame(loop);
+    }
+
+    _startLoop() {
+        if (this._alive && !this._rafId && this.activeTrackId !== null) {
+            this._rafId = requestAnimationFrame(this._loop);
+        }
+    }
+
+    _stopLoop() {
+        if (this._rafId) {
+            cancelAnimationFrame(this._rafId);
+            this._rafId = 0;
+        }
     }
 
     destroy() {
         this._alive = false;
+        this._stopLoop();
         window.removeEventListener('resize', this._onResize);
         this.reset();
         try { this.analyser.disconnect(); } catch (e) { }
@@ -63,7 +81,7 @@ window.OverlayPlayer = class OverlayPlayer {
         if (frameType !== 1 && frameType !== 2) return false;
 
         const headerLen = view.getUint32(1, false);
-        const header = JSON.parse(new TextDecoder('utf-8').decode(new Uint8Array(buf, 5, headerLen)));
+        const header = JSON.parse(this._decoder.decode(new Uint8Array(buf, 5, headerLen)));
 
         if (frameType === 2) { // track_done
             // a done frame for a skipped message must not resurrect the track
@@ -140,7 +158,7 @@ window.OverlayPlayer = class OverlayPlayer {
     }
 
     clearCaption() {
-        this.textEl.innerHTML = '';
+        this.textEl.replaceChildren();
         this.textEl.style.transform = 'translateY(0)';
         this.cardEl.classList.remove('visible');
         this.lastActiveEl = null;
@@ -148,6 +166,7 @@ window.OverlayPlayer = class OverlayPlayer {
 
     reset() {
         this.generation++;
+        this._stopLoop();
         for (const [, track] of this.tracks) {
             for (const src of track.sources) {
                 try { src.stop(); } catch (e) { }
@@ -265,6 +284,7 @@ window.OverlayPlayer = class OverlayPlayer {
             this._scheduleChunk(track, chunk);
         }
         track.chunks = [];
+        this._startLoop();
         if (this.onTrackActivated) this.onTrackActivated(track.msgId);
     }
 

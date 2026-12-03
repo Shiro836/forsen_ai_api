@@ -76,6 +76,7 @@ async function pageReady() {
     const charAnchor = document.getElementById('char_anchor');
     const charImg = document.getElementById('char_image');
     const imagesContainer = document.getElementById('images_container');
+    const decoder = new TextDecoder('utf-8');
 
     let controlWs = null;
     let audioWs = null;
@@ -118,7 +119,7 @@ async function pageReady() {
     }
 
     function renderPromptImages() {
-        imagesContainer.innerHTML = '';
+        imagesContainer.replaceChildren();
         imagesContainer.classList.remove('two-col');
         if (!showImages || currentImageURLs.length === 0) {
             imagesContainer.style.display = 'none';
@@ -159,9 +160,31 @@ async function pageReady() {
         renderPromptImages();
     }
 
+    // voice pulse: character breathes with the output level, capped at 5%.
+    // Pauses rAF while idle so the OBS browser source does no work between tracks.
+    let pulse = 1;
+    let pulseRaf = 0;
+    function pulseLoop() {
+        pulseRaf = 0;
+        const playing = player.isPlaying();
+        const target = playing ? (1 + Math.min(player.level() * 0.2, 0.05)) : 1;
+        pulse += (target - pulse) * 0.3;
+        if (!playing && Math.abs(pulse - 1) < 0.0005) {
+            pulse = 1;
+            charAnchor.style.setProperty('--pulse', '1');
+            return;
+        }
+        charAnchor.style.setProperty('--pulse', pulse.toFixed(4));
+        pulseRaf = requestAnimationFrame(pulseLoop);
+    }
+    function startPulse() {
+        if (!pulseRaf) pulseRaf = requestAnimationFrame(pulseLoop);
+    }
+
     // a track activating is the sync point where remembered intent wins over
     // whatever the earlier prompt_image baseline said
     player.onTrackActivated = (msgId) => {
+        startPulse();
         const shouldShow = shownImages.has(msgId);
         if (shouldShow !== showImages) {
             showImages = shouldShow;
@@ -169,17 +192,8 @@ async function pageReady() {
         }
     };
 
-    // voice pulse: character breathes with the output level, capped at 5%
-    let pulse = 1;
-    (function pulseLoop() {
-        const target = 1 + Math.min(player.level() * 0.2, 0.05);
-        pulse += (target - pulse) * 0.3;
-        charAnchor.style.setProperty('--pulse', pulse.toFixed(4));
-        requestAnimationFrame(pulseLoop);
-    })();
-
     function handleControlEvent(msg) {
-        const dataStr = new TextDecoder('utf-8').decode(base64ToArrayBuffer(msg.data));
+        const dataStr = decoder.decode(base64ToArrayBuffer(msg.data));
 
         switch (msg.type) {
             case 'track_meta': {
@@ -301,7 +315,7 @@ async function pageReady() {
         };
         controlWs.onmessage = (event) => {
             try {
-                const decoded = new TextDecoder('utf-8').decode(new Uint8Array(event.data));
+                const decoded = decoder.decode(new Uint8Array(event.data));
                 handleControlEvent(JSON.parse(decoded));
             } catch (e) {
                 console.error('bad control message', e);

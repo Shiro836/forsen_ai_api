@@ -1,6 +1,6 @@
 <section id="guide" class="w-full min-w-0 pb-10">
     <div class="mb-8 flex items-center justify-between border-b {{template "ui-border-clr"}} pb-6">
-        <h1 class="flex items-center gap-3 text-2xl font-bold tracking-wide text-slate-900 dark:text-white"><img class="h-6 w-6 dark:hidden" src="/static/obs-icons/light/audio.svg" alt=""><img class="hidden h-6 w-6 dark:block" src="/static/obs-icons/dark/audio.svg" alt="">AUDIO SETUP GUIDE</h1>
+        <h1 class="flex items-center gap-3 text-2xl font-bold tracking-wide text-slate-900 dark:text-white">{{ obsIcon "audio" "h-6 w-6" }}AUDIO SETUP GUIDE</h1>
         <div class="rounded-full border {{template "ui-border-clr"}} px-4 py-2 text-sm font-bold text-slate-600 dark:text-slate-300">Step {{.Step.Number}} of 6</div>
     </div>
 
@@ -120,15 +120,15 @@
                 <div class="flex h-8 items-center gap-5 border-b border-obs-border bg-obs-chrome px-3 dark:border-obs-border-d dark:bg-obs-chrome-d"><span>File</span><span>Edit</span><span>View</span><span>Docks</span><span>Profile</span><span>Scene Collection</span><span>Tools</span><span>Help</span></div>
                 <div class="flex h-48 items-center justify-center bg-obs-canvas p-5 dark:bg-obs-canvas-d"><div class="flex h-full w-[82%] items-center justify-center border border-obs-border bg-obs-black text-obs-muted dark:border-obs-panel-d">Preview</div></div>
                 <div class="relative flex h-11 items-center gap-2 border-b border-obs-border bg-obs-chrome px-3 dark:border-obs-border-d dark:bg-obs-chrome-d">
-                    <img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/globe.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/globe.svg" alt=""><span class="font-semibold">BAJ AI</span>
+                    {{ obsIcon "globe" "h-4 w-4" }}<span class="font-semibold">BAJ AI</span>
                     <div class="ml-auto flex items-center gap-2">
-                        <span class="flex items-center gap-2 rounded border border-obs-border bg-obs-panel px-3 py-1.5 dark:border-obs-input-border-d dark:bg-obs-panel-d"><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/cogs.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/cogs.svg" alt="">Properties</span>
+                        <span class="flex items-center gap-2 rounded border border-obs-border bg-obs-panel px-3 py-1.5 dark:border-obs-input-border-d dark:bg-obs-panel-d">{{ obsIcon "cogs" "h-4 w-4" }}Properties</span>
                         <span class="relative flex items-center gap-2 rounded border-2 border-twitch-dark bg-purple-100 px-3 py-1.5 font-bold shadow-obs-glow dark:border-twitch-light dark:bg-twitch-dark/30">
                             <div class="absolute -top-11 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-md border border-twitch-dark bg-white px-3 py-2 text-sm font-bold text-slate-900 shadow-lg dark:border-twitch-light dark:bg-obs-window-d dark:text-white">Press Filters<span class="absolute -bottom-[5px] left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 border-b border-r border-twitch-dark bg-white dark:border-twitch-light dark:bg-obs-window-d" aria-hidden="true"></span></div>
-                            <img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/filter.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/filter.svg" alt="">Filters
+                            {{ obsIcon "filter" "h-4 w-4" }}Filters
                         </span>
-                        <span class="flex items-center gap-2 rounded border border-obs-border bg-obs-panel px-3 py-1.5 dark:border-obs-input-border-d dark:bg-obs-panel-d"><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/interact.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/interact.svg" alt="">Interact</span>
-                        <span class="flex items-center gap-2 rounded border border-obs-border bg-obs-panel px-3 py-1.5 dark:border-obs-input-border-d dark:bg-obs-panel-d"><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/refresh.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/refresh.svg" alt="">Refresh</span>
+                        <span class="flex items-center gap-2 rounded border border-obs-border bg-obs-panel px-3 py-1.5 dark:border-obs-input-border-d dark:bg-obs-panel-d">{{ obsIcon "interact" "h-4 w-4" }}Interact</span>
+                        <span class="flex items-center gap-2 rounded border border-obs-border bg-obs-panel px-3 py-1.5 dark:border-obs-input-border-d dark:bg-obs-panel-d">{{ obsIcon "refresh" "h-4 w-4" }}Refresh</span>
                     </div>
                 </div>
                 <div class="grid h-44 grid-cols-[0.8fr_1.15fr_1.35fr] gap-1 bg-obs-window p-1 dark:bg-obs-window-d">
@@ -138,11 +138,11 @@
                         <div class="space-y-1 px-1 py-1">
                             <div class="flex items-center gap-2 px-2">desktop capture</div>
                             <div class="flex items-center gap-2 px-2">mic</div>
-                            <div class="flex items-center rounded bg-obs-select px-2 py-1.5 font-semibold dark:bg-obs-select-d"><img class="mr-2 h-4 w-4 dark:hidden" src="/static/obs-icons/light/globe.svg" alt=""><img class="mr-2 hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/globe.svg" alt=""><span>BAJ AI</span><img class="ml-auto h-4 w-4 dark:hidden" src="/static/obs-icons/light/visible.svg" alt=""><img class="ml-auto hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/visible.svg" alt=""><img class="ml-2 h-4 w-4 dark:hidden" src="/static/obs-icons/light/locked.svg" alt=""><img class="ml-2 hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/locked.svg" alt=""></div>
+                            <div class="flex items-center rounded bg-obs-select px-2 py-1.5 font-semibold dark:bg-obs-select-d">{{ obsIcon "globe" "mr-2 h-4 w-4" }}<span>BAJ AI</span>{{ obsIcon "visible" "ml-auto h-4 w-4" }}{{ obsIcon "locked" "ml-2 h-4 w-4" }}</div>
                             <div class="flex items-center gap-2 px-2">screen</div>
                         </div>
                         <div class="flex-1"></div>
-                        <div class="flex h-9 items-center gap-3 border-t border-obs-border px-2 dark:border-obs-border-d"><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/plus.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/plus.svg" alt=""><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/trash.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/trash.svg" alt=""><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/cogs.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/cogs.svg" alt=""></div>
+                        <div class="flex h-9 items-center gap-3 border-t border-obs-border px-2 dark:border-obs-border-d">{{ obsIcon "plus" "h-4 w-4" }}{{ obsIcon "trash" "h-4 w-4" }}{{ obsIcon "cogs" "h-4 w-4" }}</div>
                     </div>
                     <div class="overflow-hidden rounded border border-obs-border bg-obs-chrome dark:border-obs-border-d dark:bg-obs-chrome-d"><div class="bg-obs-panel px-3 py-2 font-bold dark:bg-obs-panel-d">Audio Mixer</div><div class="px-3 py-3">BAJ AI<div class="mt-2 h-2 rounded-full bg-gradient-to-r from-green-500 via-yellow-400 to-red-500"></div></div><div class="px-3 py-2">desktop capture<div class="mt-2 h-2 rounded-full bg-gradient-to-r from-green-500 via-yellow-400 to-red-500"></div></div></div>
                 </div>
@@ -157,18 +157,18 @@
                             <div class="h-28 rounded border-2 border-twitch-dark bg-obs-panel shadow-obs-glow dark:border-twitch-light dark:bg-obs-window-d"></div>
                             <div class="relative flex h-9 items-center gap-2 px-1">
                                 <div class="absolute -bottom-1 left-0 z-10 translate-y-full rounded-md border border-twitch-dark bg-white px-3 py-2 text-sm font-bold text-slate-900 shadow-lg dark:border-twitch-light dark:bg-obs-window-d dark:text-white">Press + here<span class="absolute -top-[5px] left-4 h-2.5 w-2.5 rotate-45 border-l border-t border-twitch-dark bg-white dark:border-twitch-light dark:bg-obs-window-d" aria-hidden="true"></span></div>
-                                <span class="flex h-7 w-8 items-center justify-center rounded border-2 border-twitch-dark bg-purple-100 dark:border-twitch-light dark:bg-twitch-dark/30"><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/plus.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/plus.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/trash.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/trash.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/up.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/up.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/down.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/down.svg" alt=""></span>
+                                <span class="flex h-7 w-8 items-center justify-center rounded border-2 border-twitch-dark bg-purple-100 dark:border-twitch-light dark:bg-twitch-dark/30">{{ obsIcon "plus" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "trash" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "up" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "down" "h-4 w-4" }}</span>
                             </div>
                             <div class="mt-4 px-1 py-1 font-bold">Effect Filters</div>
                             <div class="h-28 rounded bg-obs-panel dark:bg-obs-window-d"></div>
                             <div class="flex h-9 items-center gap-2 px-1">
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/plus.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/plus.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/trash.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/trash.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/up.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/up.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/down.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/down.svg" alt=""></span>
+                                <span>{{ obsIcon "plus" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "trash" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "up" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "down" "h-4 w-4" }}</span>
                             </div>
                         </div>
                         <div class="rounded bg-obs-black dark:bg-obs-black-d"></div>
@@ -198,18 +198,18 @@
                                     <div class="rounded px-2 py-1">Upward Compressor</div>
                                     <div class="rounded px-2 py-1">VST 2.x Plug-in</div>
                                 </div>
-                                <span class="flex h-7 w-8 items-center justify-center rounded border border-obs-border bg-obs-panel dark:border-obs-input-border-d dark:bg-obs-panel-d"><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/plus.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/plus.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/trash.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/trash.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/up.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/up.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/down.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/down.svg" alt=""></span>
+                                <span class="flex h-7 w-8 items-center justify-center rounded border border-obs-border bg-obs-panel dark:border-obs-input-border-d dark:bg-obs-panel-d">{{ obsIcon "plus" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "trash" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "up" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "down" "h-4 w-4" }}</span>
                             </div>
                             <div class="mt-4 px-1 py-1 font-bold">Effect Filters</div>
                             <div class="h-28 rounded bg-obs-panel dark:bg-obs-window-d"></div>
                             <div class="flex h-9 items-center gap-2 px-1">
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/plus.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/plus.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/trash.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/trash.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/up.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/up.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/down.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/down.svg" alt=""></span>
+                                <span>{{ obsIcon "plus" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "trash" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "up" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "down" "h-4 w-4" }}</span>
                             </div>
                         </div>
                         <div class="rounded bg-obs-black dark:bg-obs-black-d"></div>
@@ -236,13 +236,13 @@
                         <div class="flex flex-col">
                             <div class="px-1 py-1 font-bold">Audio Filters</div>
                             <div class="h-40 rounded bg-obs-panel p-1 dark:bg-obs-window-d">
-                                <div class="flex items-center gap-2 rounded bg-obs-select px-2 py-1.5 font-semibold dark:bg-obs-select-d"><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/visible.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/visible.svg" alt="">Audio Monitor</div>
+                                <div class="flex items-center gap-2 rounded bg-obs-select px-2 py-1.5 font-semibold dark:bg-obs-select-d">{{ obsIcon "visible" "h-4 w-4" }}Audio Monitor</div>
                             </div>
                             <div class="flex h-9 items-center gap-2 px-1">
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/plus.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/plus.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/trash.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/trash.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/up.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/up.svg" alt=""></span>
-                                <span><img class="h-4 w-4 dark:hidden" src="/static/obs-icons/light/down.svg" alt=""><img class="hidden h-4 w-4 dark:block" src="/static/obs-icons/dark/down.svg" alt=""></span>
+                                <span>{{ obsIcon "plus" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "trash" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "up" "h-4 w-4" }}</span>
+                                <span>{{ obsIcon "down" "h-4 w-4" }}</span>
                             </div>
                         </div>
                         <div class="space-y-2 py-1 pr-2">
@@ -269,7 +269,7 @@
         <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">More guides</h2>
         <div class="mt-4 grid grid-cols-3 gap-4">
             <a class="block rounded-lg border {{template "ui-border-clr"}} p-5 hover:border-twitch-dark dark:hover:border-twitch-light" href="/" hx-get="/" hx-select="#guide" hx-target="#guide" hx-swap="outerHTML" hx-push-url="true" hx-sync="closest #guide:abort">
-                <span class="flex items-center gap-2 font-bold text-slate-900 dark:text-white"><img class="h-5 w-5" src="/static/obs-icons/obs-logo.svg" alt="">OBS setup</span>
+                <span class="flex items-center gap-2 font-bold text-slate-900 dark:text-white"><img class="h-5 w-5" src="{{ asset "/static/obs-icons/obs-logo.svg" }}" alt="">OBS setup</span>
                 <span class="mt-1 block text-sm text-slate-500 dark:text-slate-400">Add the browser source so BAJ AI shows up on stream.</span>
             </a>
             <a class="block rounded-lg border {{template "ui-border-clr"}} p-5 hover:border-twitch-dark dark:hover:border-twitch-light" href="/guide/bits" hx-get="/guide/bits" hx-select="#guide" hx-target="#guide" hx-swap="outerHTML" hx-push-url="true" hx-sync="closest #guide:abort">

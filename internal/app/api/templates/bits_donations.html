@@ -119,7 +119,7 @@
     {{ range .Characters }}
     <button type="button" class="hover-lift {{template "button-2"}} flex flex-col items-center gap-1 p-2"
         hx-post="/bits-donations/edit" hx-vals='{"op": "character", "class": "{{ $.Target }}", "card_id": "{{ .ID }}"}'>
-        <img class="h-14 w-14 object-contain" src="/characters/{{ .ID }}/image?w=200" loading="lazy" alt="">
+        <img class="h-14 w-14 object-contain" src="{{ charImg .ID 200 .ImageID }}" width="56" height="56" decoding="async" loading="lazy" alt="">
         <span class="w-full truncate text-center text-xs">{{ .Name }}</span>
     </button>
     {{ else }}
@@ -198,7 +198,7 @@
         </div>
         {{ if .Character }}
         <div class="flex items-center gap-3">
-            <img class="h-12 w-12 object-contain" src="/characters/{{ .Character.ID }}/image?w=200" alt="">
+            <img class="h-12 w-12 object-contain" src="{{ charImg .Character.ID 200 .Character.ImageID }}" width="48" height="48" decoding="async" alt="">
             <span class="flex-grow truncate font-medium">{{ .Character.Name }}</span>
             {{ if not .Picker }}
             <button type="button" class="{{template "button-2"}} px-4 py-1.5 text-sm"
@@ -241,7 +241,7 @@
         </div>
         {{ if .ResubCharacter }}
         <div class="flex items-center gap-3">
-            <img class="h-12 w-12 object-contain" src="/characters/{{ .ResubCharacter.ID }}/image?w=200" alt="">
+            <img class="h-12 w-12 object-contain" src="{{ charImg .ResubCharacter.ID 200 .ResubCharacter.ImageID }}" width="48" height="48" decoding="async" alt="">
             <span class="flex-grow truncate font-medium">{{ .ResubCharacter.Name }}</span>
             {{ if not .ResubPicker }}
             <button type="button" class="{{template "button-2"}} px-4 py-1.5 text-sm"

@@ -85,6 +85,7 @@ type charElem struct {
 	DefaultVoice bool
 	IsNew        bool
 	NeedsVoice   bool
+	Lazy         bool
 	TotalRedeems int
 	SearchText   string
 }
@@ -256,6 +257,9 @@ func (api *API) loadCharactersPage(r *http.Request, user *db.User) (*charsElem, 
 	}
 
 	page.Characters = filterAndSortChars(all, query, sortMode, scope)
+	for i, c := range page.Characters {
+		c.Lazy = i >= 8
+	}
 	return page, nil
 }
 
@@ -810,13 +814,22 @@ func (api *API) charImage(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	setCharImageCacheControl(w, r)
 	_, _ = w.Write(cached.Data)
+}
+
+func setCharImageCacheControl(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Get("v") != "" {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "public, max-age=3600, stale-while-revalidate=86400")
+	}
 }
 
 // charImageVariant serves the card image fitted to box as WebP; the variant
 // is keyed by the S3 image id, so a re-upload never serves stale pixels.
 func (api *API) charImageVariant(w http.ResponseWriter, r *http.Request, characterID uuid.UUID, box fitBox) {
-	imageID, err := api.db.GetCharImageID(r.Context(), characterID)
+	imageID, err := api.imageCache.GetImageID(r.Context(), characterID)
 	if err != nil {
 		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
 			ErrorCode:    http.StatusInternalServerError,
@@ -851,6 +864,7 @@ func (api *API) charImageVariant(w http.ResponseWriter, r *http.Request, charact
 
 	w.Header().Set("Content-Type", "image/webp")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	setCharImageCacheControl(w, r)
 	_, _ = w.Write(data)
 }
 
@@ -913,10 +927,12 @@ type voicesListPage struct {
 	Emotions      []string
 	Melodies      []ai.Melody
 	TotalMelodies int
+	HasSinging    bool
 }
 
 type voiceItem struct {
 	ID            uuid.UUID
+	ImageID       string
 	Name          string
 	SearchText    string
 	IsNew         bool
@@ -992,6 +1008,7 @@ func buildVoicesPage(r *http.Request, items []db.PublicShortName, pageURL, listU
 		}
 		all = append(all, voiceItem{
 			ID:            it.ID,
+			ImageID:       it.ImageID,
 			Name:          it.ShortCharName,
 			SearchText:    buildSearchText(it.ShortCharName, it.Name, it.Description),
 			IsNew:         isNew,
@@ -1011,13 +1028,12 @@ func buildVoicesPage(r *http.Request, items []db.PublicShortName, pageURL, listU
 		Filtered:      query != "" || newOnly || sortMode != "trending",
 		PageURL:       pageURL,
 		ListURL:       listURL,
-		Sounds:        soundItems,
 		TotalSounds:   len(soundItems),
-		Filters:       filterItems,
 		TotalFilters:  len(filterItems),
 		Emotions:      ai.EmotionNames,
 		Melodies:      melodies,
 		TotalMelodies: len(melodies),
+		HasSinging:    len(melodies) > 0,
 	}
 }
 
@@ -1047,15 +1063,31 @@ func (api *API) loadStreamerVoices(r *http.Request) ([]db.PublicShortName, strin
 	return items, streamer.TwitchLogin, http.StatusOK, nil
 }
 
+const melodiesCacheTTL = time.Minute
+
 func (api *API) loadMelodies(r *http.Request) []ai.Melody {
 	if api.singer == nil {
 		return nil
 	}
+
+	api.melodiesMu.Lock()
+	if time.Since(api.melodiesAt) < melodiesCacheTTL && api.melodies != nil {
+		cached := api.melodies
+		api.melodiesMu.Unlock()
+		return cached
+	}
+	api.melodiesMu.Unlock()
+
 	m, err := api.singer.Melodies(r.Context())
 	if err != nil {
 		api.logger.Warn("failed to list melodies", "err", err)
 		return nil
 	}
+
+	api.melodiesMu.Lock()
+	api.melodies = m
+	api.melodiesAt = time.Now()
+	api.melodiesMu.Unlock()
 	return m
 }
 
@@ -1069,7 +1101,8 @@ func (api *API) voicesPublic(r *http.Request) template.HTML {
 		})
 	}
 
-	page := buildVoicesPage(r, items, "/voices", "/voices/list/cards", api.loadMelodies(r))
+	page := buildVoicesPage(r, items, "/voices", "/voices/list/cards", nil)
+	page.HasSinging = api.singer != nil
 	return getHtml("voices.html", page)
 }
 
@@ -1082,7 +1115,8 @@ func (api *API) voicesStreamer(r *http.Request) template.HTML {
 		return getHtml("error.html", &htmlErr{ErrorCode: code, ErrorMessage: err.Error()})
 	}
 
-	page := buildVoicesPage(r, items, "/voices/"+url.PathEscape(login), "/voices/list/channel/"+url.PathEscape(login), api.loadMelodies(r))
+	page := buildVoicesPage(r, items, "/voices/"+url.PathEscape(login), "/voices/list/channel/"+url.PathEscape(login), nil)
+	page.HasSinging = api.singer != nil
 	return getHtml("voices.html", page)
 }
 

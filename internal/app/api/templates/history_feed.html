@@ -34,7 +34,7 @@
         {{ range .Tracks }}
         <div class="flex flex-wrap items-center gap-3 py-1">
             <span class="inline-block rounded px-2 py-0.5 text-xs font-medium bg-violet-500/20 text-violet-700 dark:text-violet-300">{{ .Engine }}</span>
-            {{ if .AudioURL }}<audio controls preload="none" src="{{ .AudioURL }}" class="h-8 max-w-xs"></audio>
+            {{ if .AudioURL }}<audio controls preload="none" loading="lazy" src="{{ .AudioURL }}" class="h-8 max-w-xs"></audio>
             {{ else }}<span class="text-xs opacity-60">no audio archived</span>{{ end }}
             <span class="text-xs opacity-70">{{ .Meta }}</span>
         </div>

@@ -8,11 +8,11 @@
 <meta property="og:type" content="website" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:image" content="{{ .FirstURL }}" />
-<link href="/static/tailwind.css" rel="stylesheet" />
+<link href="{{ asset "/static/tailwind.css" }}" rel="stylesheet" />
 </head>
 <body class="bg-white dark:bg-slate-900 m-0 flex flex-col items-center gap-4 p-4 min-h-screen">
-{{ range .ImageURLs }}
-<img src="{{ . }}" class="max-w-full object-contain" />
+{{ range $i, $url := .ImageURLs }}
+<img src="{{ $url }}"{{ if eq $i 0 }} fetchpriority="high"{{ else }} loading="lazy"{{ end }} class="max-w-full object-contain" alt="" />
 {{ end }}
 </body>
 </html>

@@ -314,8 +314,9 @@ type bdActionOption struct {
 }
 
 type bdCharacter struct {
-	ID   uuid.UUID
-	Name string
+	ID      uuid.UUID
+	ImageID string
+	Name    string
 }
 
 type bdPicker struct {
@@ -426,7 +427,7 @@ func (api *API) newBDEvent(r *http.Request, user *db.User, settings *db.UserSett
 	if action.CardID != nil {
 		event.CardID = action.CardID.String()
 		if card, err := api.db.GetCharCardByID(r.Context(), user.ID, *action.CardID); err == nil {
-			event.Character = &bdCharacter{ID: card.ID, Name: card.Name}
+			event.Character = &bdCharacter{ID: card.ID, ImageID: card.ImageID, Name: card.Name}
 		}
 	}
 
@@ -452,7 +453,7 @@ func (api *API) newBDEvent(r *http.Request, user *db.User, settings *db.UserSett
 		if resub.CardID != nil {
 			event.ResubCardID = resub.CardID.String()
 			if card, err := api.db.GetCharCardByID(r.Context(), user.ID, *resub.CardID); err == nil {
-				event.ResubCharacter = &bdCharacter{ID: card.ID, Name: card.Name}
+				event.ResubCharacter = &bdCharacter{ID: card.ID, ImageID: card.ImageID, Name: card.Name}
 			}
 		}
 		if event.ResubNeedsCharacter && (pickerTarget == bdResubPicker || (pickerTarget == "" && event.ResubCharacter == nil)) {
@@ -488,7 +489,7 @@ func (api *API) newBDPicker(r *http.Request, user *db.User, settings *db.UserSet
 		if needle != "" && !strings.Contains(strings.ToLower(card.Name), needle) {
 			continue
 		}
-		picker.Characters = append(picker.Characters, bdCharacter{ID: card.ID, Name: card.Name})
+		picker.Characters = append(picker.Characters, bdCharacter{ID: card.ID, ImageID: card.ImageID, Name: card.Name})
 	}
 
 	return picker, nil

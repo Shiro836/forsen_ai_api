@@ -8,9 +8,9 @@
 <meta property="og:type" content="website" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:image" content="{{ .ImageURL }}" />
-<link href="/static/tailwind.css" rel="stylesheet" />
+<link href="{{ asset "/static/tailwind.css" }}" rel="stylesheet" />
 </head>
 <body class="bg-white dark:bg-slate-900 m-0 flex justify-center items-center min-h-screen">
-<img src="{{ .ImageURL }}" class="max-w-full max-h-screen object-contain" />
+<img src="{{ .ImageURL }}" fetchpriority="high" class="max-w-full max-h-screen object-contain" alt="" />
 </body>
 </html>

@@ -1,0 +1,255 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+    color-scheme: light;
+}
+
+:root.dark {
+    color-scheme: dark;
+}
+
+html {
+    overflow-y: scroll;
+    scrollbar-width: thin;
+    scrollbar-color: #8d8d8d transparent;
+}
+
+.dark {
+    scrollbar-color: #A970FF transparent;
+}
+
+.dark ::selection {
+    background: #A970FF;
+}
+
+.tooltip {
+    visibility: hidden;
+    position: absolute;
+    opacity: 0;
+    transition: opacity .15s ease .075s;
+}
+
+.has-tooltip:hover .tooltip {
+    visibility: visible;
+    opacity: 1;
+    z-index: 50;
+}
+
+#tabs .tab-active {
+    border-color: rgb(51 65 85);
+}
+
+.dark #tabs .tab-active {
+    border-color: #A970FF;
+}
+
+.htmx-request {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+button,
+a {
+    transition: border-color .15s ease, background-color .15s ease, color .15s ease, opacity .15s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    button,
+    a {
+        transition: border-color .15s ease, background-color .15s ease, color .15s ease, opacity .15s ease, transform .1s ease;
+    }
+
+    button:active {
+        transform: scale(.97);
+    }
+
+    #tab-content {
+        animation: content-fade-in .18s ease-out;
+    }
+
+    #messages_box tr {
+        animation: content-fade-in .2s ease-out;
+    }
+
+    .hover-lift {
+        transition: transform .15s ease, border-color .15s ease;
+    }
+
+    .hover-lift:hover {
+        transform: translateY(-3px);
+    }
+}
+
+@keyframes content-fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* Defer layout and paint for off-screen cards in long grids and feeds. */
+#voices-grid > div:nth-child(n+9),
+#chars-grid > div:nth-child(n+9) {
+    content-visibility: auto;
+    contain-intrinsic-size: 15rem 15rem;
+}
+
+#history_feed > div:nth-child(n+6) {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 12rem;
+}
+
+.emote-card:nth-child(n+13) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 10rem auto 14rem;
+}
+
+.obs-icon {
+    display: inline-block;
+    flex-shrink: 0;
+    background-color: #202020;
+    -webkit-mask: var(--icon) center / contain no-repeat;
+    mask: var(--icon) center / contain no-repeat;
+}
+
+.dark .obs-icon {
+    background-color: #fefefe;
+}
+
+.auto-grow {
+    field-sizing: content;
+}
+
+.chat-md {
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+
+.chat-md > :first-child {
+    margin-top: 0;
+}
+
+.chat-md > :last-child {
+    margin-bottom: 0;
+}
+
+.chat-md p,
+.chat-md ul,
+.chat-md ol,
+.chat-md pre,
+.chat-md blockquote,
+.chat-md table {
+    margin: 0.45rem 0;
+}
+
+.chat-md h1,
+.chat-md h2,
+.chat-md h3,
+.chat-md h4 {
+    font-weight: 700;
+    margin: 0.65rem 0 0.3rem;
+    line-height: 1.3;
+}
+
+.chat-md h1 { font-size: 1.05rem; }
+.chat-md h2 { font-size: 0.975rem; }
+.chat-md h3, .chat-md h4 { font-size: 0.9rem; }
+
+.chat-md ul {
+    list-style-type: disc;
+    padding-left: 1.25rem;
+}
+
+.chat-md ol {
+    list-style-type: decimal;
+    padding-left: 1.25rem;
+}
+
+.chat-md li {
+    margin: 0.2rem 0;
+}
+
+.chat-md li > ul,
+.chat-md li > ol {
+    margin: 0.2rem 0;
+}
+
+.chat-md strong {
+    font-weight: 700;
+}
+
+.chat-md code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.85em;
+    padding: 0.1rem 0.3rem;
+    border-radius: 0.25rem;
+    background: rgba(148, 163, 184, 0.2);
+}
+
+.chat-md pre {
+    overflow-x: auto;
+    padding: 0.5rem 0.65rem;
+    border-radius: 0.25rem;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(15, 23, 42, 0.06);
+}
+
+.dark .chat-md pre {
+    background: rgba(15, 23, 42, 0.65);
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+.chat-md pre code {
+    padding: 0;
+    background: transparent;
+    font-size: 0.8rem;
+}
+
+.chat-md blockquote {
+    border-left: 3px solid rgb(148 163 184);
+    padding-left: 0.65rem;
+    opacity: 0.9;
+}
+
+.dark .chat-md blockquote {
+    border-left-color: #A970FF;
+}
+
+.chat-md a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.dark .chat-md a {
+    color: #A970FF;
+}
+
+.chat-md hr {
+    border: 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.3);
+    margin: 0.6rem 0;
+}
+
+.chat-md table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+}
+
+.chat-md th,
+.chat-md td {
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    padding: 0.25rem 0.45rem;
+    text-align: left;
+}
+
+.chat-md th {
+    font-weight: 700;
+}

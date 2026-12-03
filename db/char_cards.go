@@ -39,6 +39,8 @@ type Card struct {
 	UpdatedAt time.Time
 	CreatedAt time.Time
 
+	ImageID string
+
 	Data *CardData
 }
 
@@ -79,14 +81,32 @@ type PublicShortName struct {
 	TTSRedeems    int
 	CreatedAt     time.Time
 	TrendingScore float64
+	ImageID       string
 }
 
 // GetCharImageID returns a stable identifier for the bytes behind a card's
 // image: the S3 object id, or a content hash for images still inlined in the
 // row. Empty when the card has no image.
 func (db *DB) GetCharImageID(ctx context.Context, cardID uuid.UUID) (string, error) {
-	var data *CardData
+	var imageID string
+	var hasInline bool
 	err := db.QueryRow(ctx, `
+		select
+			coalesce(cc.data->>'image_id', ''),
+			(cc.data ? 'image' and cc.data->'image' is not null and cc.data->>'image' <> '')
+		from char_cards cc
+		where
+			cc.id = $1
+	`, cardID).Scan(&imageID, &hasInline)
+	if err != nil {
+		return "", fmt.Errorf("get char image id: %w", parseErr(err))
+	}
+	if imageID != "" || !hasInline {
+		return imageID, nil
+	}
+
+	var data *CardData
+	err = db.QueryRow(ctx, `
 		select
 			cc.data
 		from char_cards cc
@@ -96,13 +116,7 @@ func (db *DB) GetCharImageID(ctx context.Context, cardID uuid.UUID) (string, err
 	if err != nil {
 		return "", fmt.Errorf("get char image id: %w", parseErr(err))
 	}
-
-	switch {
-	case data == nil:
-		return "", nil
-	case data.ImageID != "":
-		return data.ImageID, nil
-	case len(data.Image) > 0:
+	if data != nil && len(data.Image) > 0 {
 		sum := sha256.Sum256(data.Image)
 		return "inline-" + hex.EncodeToString(sum[:16]), nil
 	}
@@ -505,6 +519,7 @@ func (db *DB) GetCharCards(ctx context.Context, userID uuid.UUID, params GetChat
 		"cc.public",
 		"cc.updated_at",
 		"coalesce(r.score, 0)::double precision",
+		"coalesce(cc.data->>'image_id', '')",
 	).
 		From("char_cards cc").
 		LeftJoin("users u on u.id = cc.owner_user_id").
@@ -552,6 +567,7 @@ func (db *DB) GetCharCards(ctx context.Context, userID uuid.UUID, params GetChat
 			&card.Public,
 			&card.UpdatedAt,
 			&card.TrendingScore,
+			&card.ImageID,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan char card: %w", err)
@@ -701,6 +717,7 @@ func (db *DB) GetPublicShortNamedCards(ctx context.Context) ([]PublicShortName, 
 		"cc.redeems",
 		"cc.tts_redeems",
 		"coalesce(r.score, 0)::double precision",
+		"coalesce(cc.data->>'image_id', '')",
 	).
 		From("char_cards cc").
 		LeftJoin(joinSQL, joinArgs...).
@@ -730,6 +747,7 @@ func (db *DB) GetPublicShortNamedCards(ctx context.Context) ([]PublicShortName, 
 			&rec.Redeems,
 			&rec.TTSRedeems,
 			&rec.TrendingScore,
+			&rec.ImageID,
 		); err != nil {
 			return nil, fmt.Errorf("scan public short named cards: %w", err)
 		}

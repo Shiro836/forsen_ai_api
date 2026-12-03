@@ -79,7 +79,7 @@
                         </div>
                         <div class="flex items-center gap-3">
                             {{ if .Card }}
-                            <img class="h-10 w-10 shrink-0 rounded border {{template "ui-border-clr"}} object-contain" src="/characters/{{ .Card.ID }}/image?w=200" alt="">
+                            <img class="h-10 w-10 shrink-0 rounded border {{template "ui-border-clr"}} object-contain" src="{{ charImg .Card.ID 200 .Card.ImageID }}" width="40" height="40" alt="">
                             {{ end }}
                             <div class="min-w-0 flex-1">
                                 <input id="image" name="image" type="file" accept="image/*" {{ template "file-hash-attrs" .ImageHash }} class="w-full {{template "input-class"}} text-sm file:mr-3 file:cursor-pointer file:border-none file:bg-gray-200 file:px-3 file:py-2 file:text-gray-900 file:focus:outline-none dark:file:bg-gray-600 dark:file:text-white cursor-pointer">

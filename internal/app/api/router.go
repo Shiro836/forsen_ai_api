@@ -79,7 +79,10 @@ type API struct {
 
 	// singer is nil when the singing service is not configured; the voices
 	// page then lists no melodies.
-	singer *ai.SingerClient
+	singer     *ai.SingerClient
+	melodiesMu sync.Mutex
+	melodies   []ai.Melody
+	melodiesAt time.Time
 
 	history *history.Reader
 
@@ -165,42 +168,30 @@ func (api *API) NewRouter() *chi.Mux {
 	router.Use(middleware.StripSlashes)
 
 	router.Use(middleware.Recoverer)
-	router.Use(responseMiddleware)
 
-	// Grafana reverse proxy
-	grafanaURL, _ := url.Parse("http://localhost:2999")
-	proxy := httputil.NewSingleHostReverseProxy(grafanaURL)
-	router.HandleFunc("/grafana*", func(w http.ResponseWriter, r *http.Request) {
-		proxy.ServeHTTP(w, r)
-	})
-
-	router.Handle("/metrics", promhttp.Handler())
+	router.Handle("/static/*", staticHandler())
+	router.Handle("/favicon.ico", http.RedirectHandler("/static/logo.jpg", http.StatusMovedPermanently))
 
 	router.Group(func(router chi.Router) {
-		router.Use(api.AuthMiddleware)
+		router.Use(responseMiddleware)
 
-		router.Get("/settings", http.RedirectHandler("/", http.StatusMovedPermanently).ServeHTTP)
+		// Grafana reverse proxy
+		grafanaURL, _ := url.Parse("http://localhost:2999")
+		proxy := httputil.NewSingleHostReverseProxy(grafanaURL)
+		router.HandleFunc("/grafana*", func(w http.ResponseWriter, r *http.Request) {
+			proxy.ServeHTTP(w, r)
+		})
 
-		router.Get("/login", http.HandlerFunc(api.login))
-		router.Post("/logout", http.HandlerFunc(api.logout))
-		router.Get("/twitch_redirect_handler", http.HandlerFunc(api.twitchRedirectHandler))
+		router.Handle("/metrics", promhttp.Handler())
 
-		router.Post("/request_permissions/{permission}", http.HandlerFunc(api.requestPermissions))
-
-		router.Post("/form/changes", http.HandlerFunc(api.formChanges))
-		router.Post("/form/file-hash", http.HandlerFunc(api.formFileHash))
-
-		// Images embed page (upload + serve routes are public, registered below)
-		router.Get("/images", api.navPublic(api.imagesPage))
-
-		// Public voices list (short names with images)
-		router.Get("/voices", api.navPublic(api.voicesPublic))
+		// Public unauthenticated media and voice-list endpoints; kept outside
+		// AuthMiddleware so thumbnails and samples never query Postgres sessions.
+		router.Get("/characters/{character_id}/image", api.charImage)
 		router.Get("/voices/list/cards", http.HandlerFunc(api.voicesListPublic))
 		router.Get("/voices/list/channel/{twitch_login}", http.HandlerFunc(api.voicesListStreamer))
 		router.Get("/voices/list/sounds", http.HandlerFunc(api.voicesListSounds))
 		router.Get("/voices/list/filters", http.HandlerFunc(api.voicesListFilters))
 		router.Get("/voices/list/melodies", http.HandlerFunc(api.voicesListMelodies))
-		router.Get("/voices/{twitch_login}", api.navPublic(api.voicesStreamer))
 		router.Get("/voices/{voice}/sample", http.HandlerFunc(api.voiceSample))
 		router.Get("/sounds/{id}", http.HandlerFunc(api.soundGet))
 		router.Get("/filters/{id}/sample", http.HandlerFunc(api.filterSample))
@@ -208,15 +199,34 @@ func (api *API) NewRouter() *chi.Mux {
 		router.Get("/extra/old/sample", http.HandlerFunc(api.oldSample))
 		router.Get("/melodies/{id}/sample", http.HandlerFunc(api.melodySample))
 
-		// START No perms routes
+		router.Group(func(router chi.Router) {
+			router.Use(api.AuthMiddleware)
 
-		router.Get("/{twitch_login}", api.elemNoPermissions(api.obsOverlay))
-		router.Get("/ws/{twitch_login}", api.wsHandler) // permission is checked based on param cuz there is no auth cookie in obs
-		router.Get("/ws-audio/{twitch_login}", api.wsAudioHandler)
+			router.Get("/settings", http.RedirectHandler("/", http.StatusMovedPermanently).ServeHTTP)
 
-		router.Get("/characters/{character_id}/image", api.charImage)
+			router.Get("/login", http.HandlerFunc(api.login))
+			router.Post("/logout", http.HandlerFunc(api.logout))
+			router.Get("/twitch_redirect_handler", http.HandlerFunc(api.twitchRedirectHandler))
 
-		// END
+			router.Post("/request_permissions/{permission}", http.HandlerFunc(api.requestPermissions))
+
+			router.Post("/form/changes", http.HandlerFunc(api.formChanges))
+			router.Post("/form/file-hash", http.HandlerFunc(api.formFileHash))
+
+			// Images embed page (upload + serve routes are public, registered below)
+			router.Get("/images", api.navPublic(api.imagesPage))
+
+			// Public voices list (short names with images)
+			router.Get("/voices", api.navPublic(api.voicesPublic))
+			router.Get("/voices/{twitch_login}", api.navPublic(api.voicesStreamer))
+
+			// START No perms routes
+
+			router.Get("/{twitch_login}", api.elemNoPermissions(api.obsOverlay))
+			router.Get("/ws/{twitch_login}", api.wsHandler) // permission is checked based on param cuz there is no auth cookie in obs
+			router.Get("/ws-audio/{twitch_login}", api.wsAudioHandler)
+
+			// END
 
 		router.Get("/control", api.nav(api.controlPanelMenu))
 		router.Get("/control/ws/{twitch_user_id}", api.controlPanelWSConn)
@@ -434,13 +444,11 @@ func (api *API) NewRouter() *chi.Mux {
 	// some countries. Public because the overlay browser source has no session.
 	router.Get("/emote-image/{provider}/{id}", http.HandlerFunc(api.emoteImage))
 
-	// Multi-image album: paste several images, share them as one link
-	router.Get("/album", api.navPublic(api.albumPage))
-	router.Post("/album/images", http.HandlerFunc(api.albumImageUpload))
-	router.Get("/a/{ids}", http.HandlerFunc(api.albumPreview))
-
-	router.Handle("/static/*", http.FileServerFS(staticFS))
-	router.Handle("/favicon.ico", http.RedirectHandler("/static/logo.jpg", http.StatusMovedPermanently))
+		// Multi-image album: paste several images, share them as one link
+		router.Get("/album", api.navPublic(api.albumPage))
+		router.Post("/album/images", http.HandlerFunc(api.albumImageUpload))
+		router.Get("/a/{ids}", http.HandlerFunc(api.albumPreview))
+	})
 
 	return router
 }

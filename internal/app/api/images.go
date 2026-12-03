@@ -239,6 +239,7 @@ func (api *API) imageGet(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "image/webp")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		_, _ = w.Write(data)
 		return
 	}
@@ -252,5 +253,6 @@ func (api *API) imageGet(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", http.DetectContentType(data))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	_, _ = w.Write(data)
 }
