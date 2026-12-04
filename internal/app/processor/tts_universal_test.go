@@ -85,3 +85,46 @@ func TestUniversalJobsLanguageStack(t *testing.T) {
 		}
 	}
 }
+
+func TestUniversalJobsLanguageAccentStackingAndMixing(t *testing.T) {
+	noVoice := func(string) bool { return false }
+	noSfx := func(string) bool { return false }
+	checkFilter := func(f string) bool { return f == "." || ai.IsLanguage(f) }
+
+	actions := ttsprocessor.ProcessMessage(
+		"{ru} {ru} double {ru} triple {.} back2 {fr} mixed",
+		noVoice, checkFilter, noSfx,
+	)
+	jobs := (&Service{}).universalJobs(actions, &db.UserSettings{})
+	if len(jobs) != 4 {
+		t.Fatalf("got %d jobs, want 4", len(jobs))
+	}
+
+	wants := []struct {
+		text    string
+		lang    string
+		weights map[string]float64
+	}{
+		{text: " double ", lang: "ru", weights: map[string]float64{"ru": 3.0}},
+		{text: " triple ", lang: "ru", weights: map[string]float64{"ru": 6.0}},
+		{text: " back2 ", lang: "ru", weights: map[string]float64{"ru": 3.0}},
+		{text: " mixed", lang: "fr", weights: map[string]float64{"ru": 4.0, "fr": 2.0}},
+	}
+	for i, w := range wants {
+		clean, langs := ai.ExtractLanguages(jobs[i].ttsText)
+		_, last := ai.ExtractLanguage(jobs[i].ttsText)
+		gotW := ai.AccentWeights(langs)
+		if clean != w.text || last != w.lang {
+			t.Errorf("job %d: got (%q, %q), want (%q, %q)", i, clean, last, w.text, w.lang)
+		}
+		if len(gotW) != len(w.weights) {
+			t.Errorf("job %d: got weights %v, want %v", i, gotW, w.weights)
+			continue
+		}
+		for k, v := range w.weights {
+			if gotW[k] != v {
+				t.Errorf("job %d: weight[%s]=%v, want %v", i, k, gotW[k], v)
+			}
+		}
+	}
+}

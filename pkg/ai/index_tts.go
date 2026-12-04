@@ -60,8 +60,10 @@ type IndexTTS2Request struct {
 	EmoText                  *string          `json:"emo_text,omitempty"`
 	EmoRandom                bool             `json:"emo_random"`
 	MaxTextTokensPerSentence int              `json:"max_text_tokens_per_sentence"`
-	ReturnSegments           bool             `json:"return_segments,omitempty"`
-	Language                 string           `json:"language,omitempty"`
+	ReturnSegments           bool               `json:"return_segments,omitempty"`
+	Language                 string             `json:"language,omitempty"`
+	AccentStrength           float64            `json:"accent_strength,omitempty"`
+	AccentWeights            map[string]float64 `json:"accent_weights,omitempty"`
 }
 
 // IndexTTSWord is one word-level time mark inside a segment, produced by the
@@ -146,6 +148,14 @@ func (r *IndexTTS2Request) cloneWithDefaults() *IndexTTS2Request {
 		out.EmoVector = vec
 	} else {
 		out.EmoVector = append([]float64(nil), out.EmoVector...)
+	}
+
+	if len(out.AccentWeights) > 0 {
+		cloned := make(map[string]float64, len(out.AccentWeights))
+		for k, v := range out.AccentWeights {
+			cloned[k] = v
+		}
+		out.AccentWeights = cloned
 	}
 
 	return &out
@@ -297,7 +307,12 @@ func (e *IndexTTSEngine) TTS(ctx context.Context, text string, voiceReference []
 	}
 
 	text, emotions := ExtractEmotions(text)
-	text, lang := ExtractLanguage(text)
+	text, langs := ExtractLanguages(text)
+	lang := ""
+	if len(langs) > 0 {
+		lang = langs[len(langs)-1]
+	}
+	accentWeights := AccentWeights(langs)
 
 	refPath, err := e.ReferencePath(ctx, voiceReference)
 	if err != nil {
@@ -310,6 +325,7 @@ func (e *IndexTTSEngine) TTS(ctx context.Context, text string, voiceReference []
 		EmoControlMethod: EmoControlMethodAudioReference,
 		EmoRefPath:       &refPath,
 		Language:         lang,
+		AccentWeights:    accentWeights,
 	}
 
 	if vec := EmotionVector(emotions); vec != nil {

@@ -105,4 +105,48 @@ func TestIndexTTSEngineTTSLanguageAndEmotions(t *testing.T) {
 	require.NoError(t, err)
 	_, hasLang := observed["language"]
 	require.False(t, hasLang)
+	_, hasWeights := observed["accent_weights"]
+	require.False(t, hasWeights)
+
+	// Stacked same language: {ru}{ru}{ru} -> language="ru", accent_weights={"ru": 6.0}
+	observed = nil
+	stacked := ai.InsertLanguages("hello friend", []string{"ru", "ru", "ru"})
+	_, _, err = engine.TTS(context.Background(), stacked, []byte("FAKE_REF"))
+	require.NoError(t, err)
+	require.Equal(t, "hello friend", observed["text"])
+	require.Equal(t, "ru", observed["language"])
+	require.Equal(t, map[string]any{"ru": 6.0}, observed["accent_weights"])
+
+	// Mixed languages: {fr}{fr}{ru} -> language="ru", accent_weights={"fr": 4.0, "ru": 2.0}
+	observed = nil
+	mixed := ai.InsertLanguages("hello friend", []string{"fr", "fr", "ru"})
+	_, _, err = engine.TTS(context.Background(), mixed, []byte("FAKE_REF"))
+	require.NoError(t, err)
+	require.Equal(t, "ru", observed["language"])
+	require.Equal(t, map[string]any{"fr": 4.0, "ru": 2.0}, observed["accent_weights"])
+}
+
+func TestAccentWeightsStackingAndMixing(t *testing.T) {
+	t.Parallel()
+
+	// Single tag: no steering boost
+	require.Nil(t, ai.AccentWeights([]string{"ru"}))
+	require.Nil(t, ai.AccentWeights([]string{"en", "en"}))
+
+	// Stacking same language: 2 -> 3.0, 3+ -> 6.0 (capped)
+	require.Equal(t, map[string]float64{"ru": 3.0}, ai.AccentWeights([]string{"ru", "ru"}))
+	require.Equal(t, map[string]float64{"ru": 6.0}, ai.AccentWeights([]string{"ru", "ru", "ru"}))
+	require.Equal(t, map[string]float64{"ru": 6.0}, ai.AccentWeights([]string{"ru", "ru", "ru", "ru"}))
+
+	// Mixing languages: each tag contributes 3.0, scaled proportionally so total <= 6.0
+	require.Equal(t, map[string]float64{"fr": 3.0, "ru": 3.0}, ai.AccentWeights([]string{"fr", "ru"}))
+
+	mix21 := ai.AccentWeights([]string{"fr", "fr", "ru"})
+	require.InDelta(t, 4.0, mix21["fr"], 1e-9)
+	require.InDelta(t, 2.0, mix21["ru"], 1e-9)
+
+	mix3 := ai.AccentWeights([]string{"fr", "ru", "de"})
+	require.InDelta(t, 2.0, mix3["fr"], 1e-9)
+	require.InDelta(t, 2.0, mix3["ru"], 1e-9)
+	require.InDelta(t, 2.0, mix3["de"], 1e-9)
 }

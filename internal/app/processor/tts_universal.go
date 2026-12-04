@@ -77,7 +77,7 @@ func (s *Service) universalJobs(actions []ttsprocessor.Action, userSettings *db.
 				displayText: action.Text,
 				filters:     audioFilters,
 				voice:       voice,
-				ttsText:     ai.InsertLanguage(ai.InsertEmotions(action.Text, filters.emotions), filters.language),
+				ttsText:     ai.InsertLanguages(ai.InsertEmotions(action.Text, filters.emotions), filters.languages),
 				oldTTS:      filters.oldTTS,
 			}
 			// the singer takes text verbatim: an emotion marker would be sung

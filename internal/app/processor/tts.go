@@ -469,7 +469,7 @@ const singFilter = "sing"
 
 type actionFilters struct {
 	emotions     []string
-	language     string
+	languages    []string
 	audioFilters []string
 	oldTTS       bool
 	sing         bool
@@ -498,7 +498,7 @@ func parseFilters(filters []string) actionFilters {
 		case ai.IsEmotion(f):
 			r.emotions = append(r.emotions, f)
 		case ai.IsLanguage(f):
-			r.language = strings.ToLower(f)
+			r.languages = append(r.languages, strings.ToLower(f))
 		default:
 			r.audioFilters = append(r.audioFilters, f)
 		}

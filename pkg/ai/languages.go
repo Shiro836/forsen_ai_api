@@ -77,34 +77,117 @@ func LanguageByCode(code string) (Language, bool) {
 const (
 	langMarkerStart = "\x01lang:"
 	langMarkerEnd   = "\x01"
+
+	// AccentStrengthStep is the per-stack accent steering increment for repeated
+	// or mixed language tags: {ru} -> 0 (forced), {ru}{ru} -> 3.0, {ru}{ru}{ru} -> 6.0.
+	AccentStrengthStep = 3.0
+	// MaxAccentStrength caps the total Perceiver accent steering budget across all
+	// stacked/mixed languages so over-accenting stays funny without collapsing audio.
+	MaxAccentStrength = 6.0
 )
 
-// InsertLanguage encodes a forced language code into the text as an inline
+// InsertLanguage encodes a single forced language code into the text as an inline
 // marker so it travels through the engine-agnostic TTS path unchanged.
 // Unknown codes are dropped.
 func InsertLanguage(text, lang string) string {
-	l, ok := LanguageByCode(lang)
-	if !ok {
+	return InsertLanguages(text, []string{lang})
+}
+
+// InsertLanguages encodes one or more stacked language tags (preserving order
+// and duplicates for accent boosting/mixing) into an inline marker.
+func InsertLanguages(text string, langs []string) string {
+	valid := normalizeLanguages(langs)
+	if len(valid) == 0 {
 		return text
 	}
 
-	return langMarkerStart + l.Code + langMarkerEnd + text
+	return langMarkerStart + strings.Join(valid, ",") + langMarkerEnd + text
 }
 
-// ExtractLanguage strips the marker produced by InsertLanguage and returns the
-// remaining text together with the canonical language code.
-func ExtractLanguage(text string) (string, string) {
+// ExtractLanguages strips the marker produced by InsertLanguage/InsertLanguages
+// and returns the remaining text together with the canonical stacked language
+// codes (preserving order and duplicates).
+func ExtractLanguages(text string) (string, []string) {
 	clean, raw, ok := extractControlMarker(text, langMarkerStart)
 	if !ok {
-		return text, ""
+		return text, nil
 	}
 
-	l, valid := LanguageByCode(raw)
-	if !valid {
+	return clean, normalizeLanguages(strings.Split(raw, ","))
+}
+
+// ExtractLanguage strips the marker produced by InsertLanguage/InsertLanguages
+// and returns the remaining text together with the innermost (last) canonical
+// language code.
+func ExtractLanguage(text string) (string, string) {
+	clean, langs := ExtractLanguages(text)
+	if len(langs) == 0 {
 		return clean, ""
 	}
 
-	return clean, l.Code
+	return clean, langs[len(langs)-1]
+}
+
+// AccentWeights turns stacked language tags into per-language Perceiver accent
+// steering weights for IndexTTS v3:
+//   - 1 tag ({ru}): nil (clean forced language, no steering boost)
+//   - N identical tags ({ru}{ru} -> 3.0, {ru}{ru}{ru} -> 6.0, capped at 6.0)
+//   - 2+ distinct adapter tags ({fr}{ru} -> 3.0/3.0, {fr}{fr}{ru} -> 4.0/2.0):
+//     each language gets count*3.0, scaled proportionally so total <= 6.0.
+//
+// Base-view languages (en, zh) carry no adapter accent vectors and are excluded.
+func AccentWeights(langs []string) map[string]float64 {
+	counts := make(map[string]int)
+	for _, code := range normalizeLanguages(langs) {
+		if code == "en" || code == "zh" {
+			continue
+		}
+		counts[code]++
+	}
+	if len(counts) == 0 {
+		return nil
+	}
+
+	if len(counts) == 1 {
+		for code, n := range counts {
+			if n < 2 {
+				return nil
+			}
+			w := float64(n-1) * AccentStrengthStep
+			if w > MaxAccentStrength {
+				w = MaxAccentStrength
+			}
+			return map[string]float64{code: w}
+		}
+	}
+
+	weights := make(map[string]float64, len(counts))
+	total := 0.0
+	for code, n := range counts {
+		w := float64(n) * AccentStrengthStep
+		weights[code] = w
+		total += w
+	}
+	if total > MaxAccentStrength {
+		scale := MaxAccentStrength / total
+		for code, w := range weights {
+			weights[code] = w * scale
+		}
+	}
+
+	return weights
+}
+
+func normalizeLanguages(langs []string) []string {
+	var out []string
+	for _, raw := range langs {
+		l, ok := LanguageByCode(strings.TrimSpace(raw))
+		if !ok {
+			continue
+		}
+		out = append(out, l.Code)
+	}
+	return out
 }
 
 func extractControlMarker(text, targetStart string) (string, string, bool) {

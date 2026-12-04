@@ -54,12 +54,12 @@ func TestParseFilters(t *testing.T) {
 		{
 			name: "language tag is case-insensitive and not an audio filter",
 			in:   []string{"FR", "happy", "2"},
-			want: actionFilters{emotions: []string{"happy"}, language: "fr", audioFilters: []string{"2"}},
+			want: actionFilters{emotions: []string{"happy"}, languages: []string{"fr"}, audioFilters: []string{"2"}},
 		},
 		{
-			name: "innermost language wins",
-			in:   []string{"fr", "tt"},
-			want: actionFilters{language: "tt"},
+			name: "stacked and mixed language tags preserve order and duplicates",
+			in:   []string{"fr", "tt", "tt"},
+			want: actionFilters{languages: []string{"fr", "tt", "tt"}},
 		},
 	}
 
