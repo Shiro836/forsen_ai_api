@@ -1,11 +1,17 @@
+{{ define "voices-copy-icon" }}<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>{{ end }}
+
 {{ define "voices-sounds-results" }}
 <div id="sounds-results">
 	<div class="pt-2 text-xs text-gray-600 dark:text-gray-300">{{ if eq (len .Sounds) .TotalSounds }}{{ .TotalSounds }} sounds{{ else }}{{ len .Sounds }} of {{ .TotalSounds }} sounds{{ end }}</div>
 	{{ if .Sounds }}
 	<div class="flex flex-wrap gap-2 pt-2">
 		{{ range .Sounds }}
-		<button class="play-audio-btn px-2 py-1 text-xs border border-slate-400 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-			data-src="/sounds/{{ .ID }}">[{{ .ID }}] {{ .Name }}</button>
+		<span class="inline-flex items-stretch text-xs border border-slate-400 dark:border-slate-600 rounded overflow-hidden">
+			<button type="button" class="play-audio-btn px-2 py-1 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50"
+				data-src="/sounds/{{ .ID }}">&#9654; [{{ .ID }}] {{ .Name }}</button>
+			<button type="button" class="copy-button px-1.5 py-1 border-l border-slate-400 dark:border-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 inline-flex items-center justify-center min-w-[26px]"
+				data-clipboard-text="[{{ .ID }}]" data-copied-label="&#10003;" aria-label="Copy [{{ .ID }}]">{{ template "voices-copy-icon" }}</button>
+		</span>
 		{{ end }}
 	</div>
 	{{ else }}
@@ -20,8 +26,12 @@
 	{{ if .Filters }}
 	<div class="flex flex-wrap gap-2 pt-2">
 		{{ range .Filters }}
-		<button class="play-audio-btn px-2 py-1 text-xs border border-slate-400 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-			data-src="/filters/{{ .ID }}/sample" data-loading="1">{{"{"}}{{ .ID }}{{"}"}} {{ .Name }}</button>
+		<span class="inline-flex items-stretch text-xs border border-slate-400 dark:border-slate-600 rounded overflow-hidden">
+			<button type="button" class="play-audio-btn px-2 py-1 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50"
+				data-src="/filters/{{ .ID }}/sample" data-loading="1">&#9654; {{"{"}}{{ .ID }}{{"}"}} {{ .Name }}</button>
+			<button type="button" class="copy-button px-1.5 py-1 border-l border-slate-400 dark:border-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 inline-flex items-center justify-center min-w-[26px]"
+				data-clipboard-text="{{"{"}}{{ .ID }}{{"}"}} " data-copied-label="&#10003;" aria-label="Copy {{"{"}}{{ .ID }}{{"}"}}">{{ template "voices-copy-icon" }}</button>
+		</span>
 		{{ end }}
 	</div>
 	{{ else }}
@@ -38,12 +48,36 @@
 	{{ if .Melodies }}
 	<div class="flex flex-wrap gap-2 pt-2">
 		{{ range .Melodies }}
-		<button class="play-audio-btn px-2 py-1 text-xs border border-slate-400 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-			data-src="/melodies/{{ .ID }}/sample" data-loading="1">{{"{sing:"}}{{ .Number }}{{"}"}} {{ .Name }}</button>
+		<span class="inline-flex items-stretch text-xs border border-slate-400 dark:border-slate-600 rounded overflow-hidden">
+			<button type="button" class="play-audio-btn px-2 py-1 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50"
+				data-src="/melodies/{{ .ID }}/sample" data-loading="1">&#9654; {{"{sing:"}}{{ .Number }}{{"}"}} {{ .Name }}</button>
+			<button type="button" class="copy-button px-1.5 py-1 border-l border-slate-400 dark:border-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 inline-flex items-center justify-center min-w-[26px]"
+				data-clipboard-text="{{"{sing:"}}{{ .Number }}{{"}"}} " data-copied-label="&#10003;" aria-label="Copy {{"{sing:"}}{{ .Number }}{{"}"}}">{{ template "voices-copy-icon" }}</button>
+		</span>
 		{{ end }}
 	</div>
 	{{ else if gt .TotalMelodies 0 }}
 	<p class="pt-2 text-xs text-gray-600 dark:text-gray-300">no melodies found</p>
+	{{ end }}
+</div>
+{{ end }}
+
+{{ define "voices-languages-results" }}
+<div id="languages-results">
+	<div class="pt-2 text-xs text-gray-600 dark:text-gray-300">{{ if eq (len .Languages) .TotalLanguages }}{{ .TotalLanguages }} languages{{ else }}{{ len .Languages }} of {{ .TotalLanguages }} languages{{ end }}</div>
+	{{ if .Languages }}
+	<div class="flex flex-wrap gap-2 pt-2">
+		{{ range .Languages }}
+		<span class="inline-flex items-stretch text-xs border border-slate-400 dark:border-slate-600 rounded overflow-hidden">
+			<button type="button" class="play-audio-btn px-2 py-1 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50"
+				data-src="/languages/{{ .Code }}/sample" data-loading="1">&#9654; {{"{"}}{{ .Code }}{{"}"}} {{ .Name }}</button>
+			<button type="button" class="copy-button px-1.5 py-1 border-l border-slate-400 dark:border-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 inline-flex items-center justify-center min-w-[26px]"
+				data-clipboard-text="{{"{"}}{{ .Code }}{{"}"}} " data-copied-label="&#10003;" aria-label="Copy {{"{"}}{{ .Code }}{{"}"}}">{{ template "voices-copy-icon" }}</button>
+		</span>
+		{{ end }}
+	</div>
+	{{ else }}
+	<p class="pt-2 text-xs text-gray-600 dark:text-gray-300">no languages found</p>
 	{{ end }}
 </div>
 {{ end }}
@@ -89,90 +123,154 @@
 </div>
 {{ end }}
 
-<div id="voices-page" class="w-full min-w-0">
-    <div class="mb-4 space-x-4">
-		<div class="text-xl font-medium">
-			This is attempt to replicate forsen tts. Syntax is same but voices are different.
-			</br>
-			Example: "{11} forsen: hello, this is slow message. [137] {.} {2} udisen: Hello, this is echo message.".
-			</br>
-			Emotions work like filters: "{angry} forsen: I HATE THEM! {.}" — stack them to mix: "{sad}{angry} les: I couldn't save forsen from narcissism {.}{.}".
-			</br>
-			Default voice is obiwan.
+<div id="voices-page" class="w-full min-w-0 pr-6 pb-8">
+	<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 max-w-5xl">
+		<section class="rounded border {{template "ui-border-clr"}} p-4 flex flex-col gap-2">
+			<div class="flex items-baseline justify-between gap-2">
+				<h2 class="text-lg font-bold">Universal TTS</h2>
+				<span class="text-xs text-gray-600 dark:text-gray-400">default: <code class="font-mono">obiwan</code></span>
+			</div>
+			<p class="text-sm text-gray-700 dark:text-gray-300">Mix voices, sound bites, filters, emotions, singing, and languages in one message.</p>
+			<div class="flex flex-col gap-1.5 text-sm pt-1">
+				<div><span class="text-gray-600 dark:text-gray-400">Voice:</span> <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 rounded text-xs">forsen: hello</code></div>
+				<div><span class="text-gray-600 dark:text-gray-400">Tags:</span> <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 rounded text-xs">{{"{2}"}} ... {{"{.}"}}</code> <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 rounded text-xs">{{"{angry}"}} ... {{"{.}"}}</code> <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 rounded text-xs">{{"{fr}"}} ... {{"{.}"}}</code></div>
+				<div><span class="text-gray-600 dark:text-gray-400">Sounds &amp; sing:</span> <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 rounded text-xs">[137]</code> <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 rounded text-xs">{{"{sing:1}"}} ... {{"{.}"}}</code></div>
+				<div class="pt-1 text-xs text-gray-600 dark:text-gray-400">
+					Example: <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 rounded text-slate-900 dark:text-slate-100">{{"{11}"}} forsen: slow message [137] {{"{.}"}} {{"{2}"}} udisen: echo {{"{.}"}}</code>
+				</div>
+			</div>
+		</section>
+
+		<section class="rounded border {{template "ui-border-clr"}} p-4 flex flex-col gap-2">
+			<div class="flex items-baseline justify-between gap-2">
+				<h2 class="text-lg font-bold">Universal AI</h2>
+				<span class="text-xs text-gray-600 dark:text-gray-400">default: <code class="font-mono">obiwan</code></span>
+			</div>
+			<p class="text-sm text-gray-700 dark:text-gray-300">Ask any character below a question and they answer in character.</p>
+			<div class="flex flex-col gap-1.5 text-sm pt-1">
+				<div><span class="text-gray-600 dark:text-gray-400">Ask:</span> <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 rounded text-xs">forsen: tell me a joke</code></div>
+				<p class="text-xs text-gray-600 dark:text-gray-400 pt-1">Only the first <code class="font-mono">name:</code> picks who answers. Sound bites and <code class="font-mono">{{"{}"}}</code> tags aren&apos;t used here.</p>
+			</div>
+		</section>
+	</div>
+
+	<p class="mt-3 text-sm text-gray-700 dark:text-gray-300">
+		Chat TTS: type <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 rounded text-xs">^^voice voice_name</code> in chat to pick your voice.
+	</p>
+
+	<div class="mt-5 max-w-5xl">
+		<div class="flex flex-wrap items-center gap-3 pb-2">
+			<h2 class="text-lg font-bold">TTS Tags</h2>
+			<button type="button" class="copy-button inline-flex items-center gap-1.5 px-2.5 py-1 text-xs border border-slate-400 dark:border-slate-600 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
+				data-clipboard-text="{{"{.}"}}" data-copied-label="Copied">{{ template "voices-copy-icon" }} <span>Copy <code class="font-mono">{{"{.}"}}</code></span></button>
+			<span class="text-xs text-gray-600 dark:text-gray-400">closes the last <code class="font-mono">{{"{}"}}</code> tag</span>
 		</div>
-		<br />
-        <a class="underline text-xl font-medium text-blue-600 dark:text-blue-400" href="https://www.101soundboards.com/boards/34989-tts-sounds" target="_blank" rel="noopener noreferrer">Sounds</a>
-		<br />
-        <a class="underline text-xl font-medium text-blue-600 dark:text-blue-400" href="https://www.101soundboards.com/boards/58761-tts-filters" target="_blank" rel="noopener noreferrer">Filters</a>
-		<br />
-		<p class="text-base mt-2">If your streamer has TTS for all chat messages enabled, type <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">^^voice voice_name</code> in chat to pick your voice.</p>
-    </div>
-	<details class="pt-2 pb-2" hx-get="/voices/list/sounds" hx-trigger="toggle once" hx-target="#sounds-results" hx-swap="outerHTML">
-		<summary class="cursor-pointer text-xl font-medium select-none">
-			TTS Sounds ({{ .TotalSounds }})
-		</summary>
-		<div class="pt-3">
-			<input type="search" name="q" autocomplete="off" placeholder="search sounds"
-				class="{{template "input-class"}} px-3 py-1 text-sm w-64"
-				hx-get="/voices/list/sounds" hx-trigger="input changed delay:250ms, search"
-				hx-target="#sounds-results" hx-swap="outerHTML" hx-sync="this:replace" />
-		</div>
-		<div id="sounds-results" class="pt-2 text-xs text-gray-600 dark:text-gray-300">loading…</div>
-	</details>
-	<details class="pt-2 pb-2" hx-get="/voices/list/filters" hx-trigger="toggle once" hx-target="#filters-results" hx-swap="outerHTML">
-		<summary class="cursor-pointer text-xl font-medium select-none">
-			TTS Filters ({{ .TotalFilters }})
-		</summary>
-		<div class="pt-3">
-			<input type="search" name="q" autocomplete="off" placeholder="search filters"
-				class="{{template "input-class"}} px-3 py-1 text-sm w-64"
-				hx-get="/voices/list/filters" hx-trigger="input changed delay:250ms, search"
-				hx-target="#filters-results" hx-swap="outerHTML" hx-sync="this:replace" />
-		</div>
-		<div id="filters-results" class="pt-2 text-xs text-gray-600 dark:text-gray-300">loading…</div>
-	</details>
-	<details class="pt-2 pb-2">
-		<summary class="cursor-pointer text-xl font-medium select-none">
-			TTS Emotions ({{ len .Emotions }}) <span class="ml-1 px-2 py-0.5 text-xs font-bold rounded bg-green-600 text-white align-middle">NEW</span>
-		</summary>
-		<div class="flex flex-wrap gap-2 pt-4">
-			{{ range .Emotions }}
-			<button class="play-audio-btn px-2 py-1 text-xs border border-slate-400 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-				data-src="/emotions/{{ . }}/sample" data-loading="1">{{"{"}}{{ . }}{{"}"}}</button>
+
+		<div class="rounded border {{template "ui-border-clr"}} divide-y divide-slate-900/10 dark:divide-slate-50/[0.06]">
+			<details class="px-4 py-2.5" hx-get="/voices/list/sounds" hx-trigger="toggle once" hx-target="#sounds-results" hx-swap="outerHTML">
+				<summary class="cursor-pointer text-base font-semibold select-none">
+					Sounds ({{ .TotalSounds }})
+				</summary>
+				<div class="pt-3">
+					<input type="search" name="q" autocomplete="off" placeholder="search sounds"
+						class="{{template "input-class"}} px-3 py-1 text-sm w-64"
+						hx-get="/voices/list/sounds" hx-trigger="input changed delay:250ms, search"
+						hx-target="#sounds-results" hx-swap="outerHTML" hx-sync="this:replace" />
+				</div>
+				<div id="sounds-results" class="pt-2 text-xs text-gray-600 dark:text-gray-300">loading…</div>
+				<div class="pt-3 text-xs text-gray-500 dark:text-gray-400">
+					<a class="underline hover:text-gray-700 dark:hover:text-gray-200" href="https://www.101soundboards.com/boards/34989-tts-sounds" target="_blank" rel="noopener noreferrer">101soundboards list</a>
+				</div>
+			</details>
+
+			<details class="px-4 py-2.5" hx-get="/voices/list/filters" hx-trigger="toggle once" hx-target="#filters-results" hx-swap="outerHTML">
+				<summary class="cursor-pointer text-base font-semibold select-none">
+					Filters ({{ .TotalFilters }})
+				</summary>
+				<div class="pt-3">
+					<input type="search" name="q" autocomplete="off" placeholder="search filters"
+						class="{{template "input-class"}} px-3 py-1 text-sm w-64"
+						hx-get="/voices/list/filters" hx-trigger="input changed delay:250ms, search"
+						hx-target="#filters-results" hx-swap="outerHTML" hx-sync="this:replace" />
+				</div>
+				<div id="filters-results" class="pt-2 text-xs text-gray-600 dark:text-gray-300">loading…</div>
+				<div class="pt-3 text-xs text-gray-500 dark:text-gray-400">
+					<a class="underline hover:text-gray-700 dark:hover:text-gray-200" href="https://www.101soundboards.com/boards/58761-tts-filters" target="_blank" rel="noopener noreferrer">101soundboards list</a>
+				</div>
+			</details>
+
+			<details class="px-4 py-2.5">
+				<summary class="cursor-pointer text-base font-semibold select-none">
+					Emotions ({{ len .Emotions }})
+				</summary>
+				<p class="pt-2 text-xs text-gray-600 dark:text-gray-300">
+					Stack to mix: <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{sad}{angry}"}} text {{"{.}{.}"}}</code>
+				</p>
+				<div class="flex flex-wrap gap-2 pt-2">
+					{{ range .Emotions }}
+					<span class="inline-flex items-stretch text-xs border border-slate-400 dark:border-slate-600 rounded overflow-hidden">
+						<button type="button" class="play-audio-btn px-2 py-1 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50"
+							data-src="/emotions/{{ . }}/sample" data-loading="1">&#9654; {{"{"}}{{ . }}{{"}"}}</button>
+						<button type="button" class="copy-button px-1.5 py-1 border-l border-slate-400 dark:border-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 inline-flex items-center justify-center min-w-[26px]"
+							data-clipboard-text="{{"{"}}{{ . }}{{"}"}} " data-copied-label="&#10003;" aria-label="Copy {{"{"}}{{ . }}{{"}"}}">{{ template "voices-copy-icon" }}</button>
+					</span>
+					{{ end }}
+				</div>
+			</details>
+
+			{{ if .HasSinging }}
+			<details class="px-4 py-2.5" hx-get="/voices/list/melodies" hx-trigger="toggle once" hx-target="#melodies-results" hx-swap="outerHTML">
+				<summary class="cursor-pointer text-base font-semibold select-none">
+					Singing 🔥 <span class="ml-1 inline-block px-2 py-0.5 text-[10px] font-black uppercase tracking-widest rounded text-white bg-gradient-to-r from-fuchsia-600 via-red-500 to-amber-400 align-middle">NEW</span>
+				</summary>
+				<div class="pt-2 text-xs text-gray-600 dark:text-gray-300">
+					<code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{sing:1}"}} goatis: I eat raw meat everyday {{"{.}"}}</code>
+					&mdash; <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{sing:20}"}}</code> by number, <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{sing}"}}</code> random.
+				</div>
+				<div class="pt-3">
+					<input type="search" name="q" autocomplete="off" placeholder="search melodies"
+						class="{{template "input-class"}} px-3 py-1 text-sm w-64"
+						hx-get="/voices/list/melodies" hx-trigger="input changed delay:250ms, search"
+						hx-target="#melodies-results" hx-swap="outerHTML" hx-sync="this:replace" />
+				</div>
+				<div id="melodies-results" class="pt-2 text-xs text-gray-600 dark:text-gray-300">loading…</div>
+			</details>
 			{{ end }}
+
+			<details class="px-4 py-2.5">
+				<summary class="cursor-pointer text-base font-semibold select-none">
+					Extra
+				</summary>
+				<div class="flex flex-wrap gap-2 pt-3">
+					<span class="inline-flex items-stretch text-xs border border-slate-400 dark:border-slate-600 rounded overflow-hidden">
+						<button type="button" class="play-audio-btn px-2 py-1 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50"
+							data-src="/extra/old/sample" data-loading="1">&#9654; {{"{old}"}} old tts engine</button>
+						<button type="button" class="copy-button px-1.5 py-1 border-l border-slate-400 dark:border-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 inline-flex items-center justify-center min-w-[26px]"
+							data-clipboard-text="{{"{old}"}} " data-copied-label="&#10003;" aria-label="Copy {{"{old}"}}">{{ template "voices-copy-icon" }}</button>
+					</span>
+				</div>
+			</details>
+
+			<details class="px-4 py-2.5" hx-get="/voices/list/languages" hx-trigger="toggle once" hx-target="#languages-results" hx-swap="outerHTML">
+				<summary class="cursor-pointer text-base font-semibold select-none">
+					Languages ({{ .TotalLanguages }}) <span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-emerald-600 text-white align-middle">NEW</span>
+				</summary>
+				<p class="pt-2 text-xs text-gray-600 dark:text-gray-300">
+					Auto-detected by default. Force with <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{fr}"}} bonjour {{"{.}"}}</code>
+				</p>
+				<div class="pt-3">
+					<input type="search" name="q" autocomplete="off" placeholder="search languages"
+						class="{{template "input-class"}} px-3 py-1 text-sm w-64"
+						hx-get="/voices/list/languages" hx-trigger="input changed delay:250ms, search"
+						hx-target="#languages-results" hx-swap="outerHTML" hx-sync="this:replace" />
+				</div>
+				<div id="languages-results" class="pt-2 text-xs text-gray-600 dark:text-gray-300">loading…</div>
+			</details>
 		</div>
-	</details>
-	<details class="pt-2 pb-2">
-		<summary class="cursor-pointer text-xl font-medium select-none">
-			TTS Extra <span class="ml-1 px-2 py-0.5 text-xs font-bold rounded bg-green-600 text-white align-middle">NEW</span>
-		</summary>
-		<div class="flex flex-wrap gap-2 pt-4">
-			<button class="play-audio-btn px-2 py-1 text-xs border border-slate-400 rounded hover:bg-slate-200 dark:hover:bg-slate-700"
-				data-src="/extra/old/sample" data-loading="1">{{"{old}"}} use old tts engine</button>
-		</div>
-	</details>
-	<details class="pt-2 pb-2"{{ if .HasSinging }} hx-get="/voices/list/melodies" hx-trigger="toggle once" hx-target="#melodies-results" hx-swap="outerHTML"{{ end }}>
-		<summary class="cursor-pointer text-xl font-medium select-none">
-			TTS Singing 🔥 <span class="ml-1 inline-block px-2.5 py-0.5 text-xs font-black uppercase tracking-widest rounded text-white bg-gradient-to-r from-fuchsia-600 via-red-500 to-amber-400 ring-2 ring-amber-300 shadow-lg shadow-red-500/60 motion-safe:animate-pulse align-middle">NEW</span>
-		</summary>
-		<div class="pt-4 text-base">
-			<code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{sing:1}"}}goatis: I eat raw meat everyday, morning evening and whole day {{"{.}"}}</code>
-			<br />
-			<code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{sing:20}"}}</code> by number, <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{sing}"}}</code> random.
-		</div>
-		{{ if .HasSinging }}
-		<div class="pt-3">
-			<input type="search" name="q" autocomplete="off" placeholder="search melodies"
-				class="{{template "input-class"}} px-3 py-1 text-sm w-64"
-				hx-get="/voices/list/melodies" hx-trigger="input changed delay:250ms, search"
-				hx-target="#melodies-results" hx-swap="outerHTML" hx-sync="this:replace" />
-		</div>
-		<div id="melodies-results" class="pt-2 text-xs text-gray-600 dark:text-gray-300">loading…</div>
-		{{ end }}
-	</details>
+	</div>
 
 	<div id="voices-filters" class="mt-6 pt-6 border-t {{template "ui-border-clr"}} flex flex-col gap-3">
-		<h2 class="text-xl font-bold">Voices</h2>
+		<h2 class="text-xl font-bold">Voices &amp; Characters</h2>
 		<div class="flex flex-wrap items-center gap-3">
 			<input type="search" name="q" value="{{ .Query }}" autocomplete="off" placeholder="voice or character"
 				class="w-72 {{template "input-class"}} px-3 py-1.5 text-sm"

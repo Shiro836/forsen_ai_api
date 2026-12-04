@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"app/db"
+	"app/pkg/ai"
 	ttsprocessor "app/pkg/tts_processor"
 )
 
@@ -44,3 +45,43 @@ func TestUniversalJobsSingLimit(t *testing.T) {
 }
 
 func ptr(n int) *int { return &n }
+
+func TestUniversalJobsLanguageStack(t *testing.T) {
+	noVoice := func(string) bool { return false }
+	noSfx := func(string) bool { return false }
+	checkFilter := func(f string) bool {
+		return f == "." || ai.IsLanguage(f) || ai.IsEmotion(f) || f == "sing"
+	}
+
+	actions := ttsprocessor.ProcessMessage(
+		"auto {fr} french {tt} tatar {.} back {.} done {xx} literal {ru}{sing} sung {.}{.}",
+		noVoice, checkFilter, noSfx,
+	)
+
+	jobs := (&Service{}).universalJobs(actions, &db.UserSettings{})
+
+	type want struct {
+		text string
+		lang string
+		sing bool
+	}
+	expected := []want{
+		{text: "auto ", lang: ""},
+		{text: " french ", lang: "fr"},
+		{text: " tatar ", lang: "tt"},
+		{text: " back ", lang: "fr"},
+		{text: " done {xx} literal ", lang: ""},
+		{text: " sung ", lang: "", sing: true},
+	}
+
+	if len(jobs) != len(expected) {
+		t.Fatalf("got %d jobs, want %d", len(jobs), len(expected))
+	}
+	for i, w := range expected {
+		clean, lang := ai.ExtractLanguage(jobs[i].ttsText)
+		if clean != w.text || lang != w.lang || jobs[i].sing != w.sing {
+			t.Errorf("job %d: got (text=%q, lang=%q, sing=%v), want (text=%q, lang=%q, sing=%v)",
+				i, clean, lang, jobs[i].sing, w.text, w.lang, w.sing)
+		}
+	}
+}

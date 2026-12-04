@@ -170,6 +170,7 @@ func (e *IndexTTSEngine) TTSStream(ctx context.Context, text string, voiceRefere
 	}
 
 	text, emotions := ExtractEmotions(text)
+	text, lang := ExtractLanguage(text)
 
 	refPath, err := e.ReferencePath(ctx, voiceReference)
 	if err != nil {
@@ -181,6 +182,7 @@ func (e *IndexTTSEngine) TTSStream(ctx context.Context, text string, voiceRefere
 		SpeakerAudioPath: refPath,
 		EmoControlMethod: EmoControlMethodAudioReference,
 		EmoRefPath:       &refPath,
+		Language:         lang,
 	}
 
 	if vec := EmotionVector(emotions); vec != nil {

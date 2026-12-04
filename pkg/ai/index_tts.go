@@ -61,6 +61,7 @@ type IndexTTS2Request struct {
 	EmoRandom                bool             `json:"emo_random"`
 	MaxTextTokensPerSentence int              `json:"max_text_tokens_per_sentence"`
 	ReturnSegments           bool             `json:"return_segments,omitempty"`
+	Language                 string           `json:"language,omitempty"`
 }
 
 // IndexTTSWord is one word-level time mark inside a segment, produced by the
@@ -296,6 +297,7 @@ func (e *IndexTTSEngine) TTS(ctx context.Context, text string, voiceReference []
 	}
 
 	text, emotions := ExtractEmotions(text)
+	text, lang := ExtractLanguage(text)
 
 	refPath, err := e.ReferencePath(ctx, voiceReference)
 	if err != nil {
@@ -307,6 +309,7 @@ func (e *IndexTTSEngine) TTS(ctx context.Context, text string, voiceReference []
 		SpeakerAudioPath: refPath,
 		EmoControlMethod: EmoControlMethodAudioReference,
 		EmoRefPath:       &refPath,
+		Language:         lang,
 	}
 
 	if vec := EmotionVector(emotions); vec != nil {

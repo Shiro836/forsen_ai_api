@@ -161,6 +161,33 @@ func (c *VoiceSampleCache) GetOld(ctx context.Context, voice string) ([]byte, er
 	})
 }
 
+// GetLanguage synthesizes the language's sample phrase with a forced language tag
+// and caches it per (voice, code).
+func (c *VoiceSampleCache) GetLanguage(ctx context.Context, voice, code string) ([]byte, error) {
+	lang, ok := ai.LanguageByCode(code)
+	if !ok {
+		return nil, fmt.Errorf("unsupported language %q", code)
+	}
+
+	return c.getOrGenerate(ctx, "lang:"+voice+":"+lang.Code, func(ctx context.Context) ([]byte, error) {
+		_, card, err := c.provider.GetVoiceReferenceByShortName(ctx, voice)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get voice reference: %w", err)
+		}
+
+		if len(card.VoiceReference) == 0 {
+			return nil, fmt.Errorf("voice '%s' has no voice reference", voice)
+		}
+
+		audio, _, err := c.sampler.TTSWithTimings(ctx, ai.InsertLanguage(lang.SampleText, lang.Code), card.VoiceReference)
+		if err != nil {
+			return nil, fmt.Errorf("failed to synthesize language sample: %w", err)
+		}
+
+		return audio, nil
+	})
+}
+
 // GetFiltered applies a TTS filter to the cached voice sample. Only the base
 // TTS synthesis is cached — the ffmpeg filter pass is cheap and runs per request.
 func (c *VoiceSampleCache) GetFiltered(ctx context.Context, voice string, filterID int) ([]byte, error) {
@@ -225,6 +252,27 @@ func (api *API) emotionSample(w http.ResponseWriter, r *http.Request) {
 	audio, err := api.voiceSamples.GetEmotion(r.Context(), filterSampleVoice, name)
 	if err != nil {
 		api.logger.Error("failed to get emotion sample", "emotion", name, "err", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte("failed to generate sample"))
+		return
+	}
+
+	w.Header().Set("Content-Type", "audio/wav")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	_, _ = w.Write(audio)
+}
+
+func (api *API) languageSample(w http.ResponseWriter, r *http.Request) {
+	code := strings.ToLower(strings.TrimSpace(chi.URLParam(r, "code")))
+	if !ai.IsLanguage(code) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte("invalid language"))
+		return
+	}
+
+	audio, err := api.voiceSamples.GetLanguage(r.Context(), filterSampleVoice, code)
+	if err != nil {
+		api.logger.Error("failed to get language sample", "language", code, "err", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = w.Write([]byte("failed to generate sample"))
 		return

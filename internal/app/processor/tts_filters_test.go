@@ -51,6 +51,16 @@ func TestParseFilters(t *testing.T) {
 			in:   []string{" sing"},
 			want: actionFilters{audioFilters: []string{" sing"}},
 		},
+		{
+			name: "language tag is case-insensitive and not an audio filter",
+			in:   []string{"FR", "happy", "2"},
+			want: actionFilters{emotions: []string{"happy"}, language: "fr", audioFilters: []string{"2"}},
+		},
+		{
+			name: "innermost language wins",
+			in:   []string{"fr", "tt"},
+			want: actionFilters{language: "tt"},
+		},
 	}
 
 	for _, tc := range cases {

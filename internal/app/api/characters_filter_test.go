@@ -157,6 +157,13 @@ func TestVoicesHTMXFilterAndOriginalNameHidden(t *testing.T) {
 	assert.Contains(t, out, `hx-get="/voices/list/sounds"`)
 	assert.Contains(t, out, `hx-get="/voices/list/filters"`)
 	assert.Contains(t, out, `hx-get="/voices/list/melodies"`)
+	assert.Contains(t, out, `hx-get="/voices/list/languages"`)
+	assert.Contains(t, out, "Universal AI")
+	assert.Contains(t, out, `data-clipboard-text="{.}"`)
+	assert.Contains(t, out, `data-clipboard-text="{angry} "`)
+	assert.Contains(t, out, `data-clipboard-text="{old} "`)
+	assert.Less(t, strings.Index(out, "Extra"), strings.Index(out, `hx-get="/voices/list/languages"`))
+	assert.Less(t, strings.Index(out, `hx-get="/voices/list/sounds"`), strings.Index(out, "101soundboards.com/boards/34989-tts-sounds"))
 	assert.Contains(t, out, `value="trending" class="peer sr-only" checked`)
 	assert.Equal(t, 1, strings.Count(out, ">NEW</span>\n\t\t\t\n\t\t\t<div"))
 
@@ -172,15 +179,24 @@ func TestVoicesHTMXFilterAndOriginalNameHidden(t *testing.T) {
 	require.Len(t, onlyNew.Items, 1)
 	assert.Equal(t, "mina", onlyNew.Items[0].Name)
 
-	// Sounds and filters HTMX endpoints filter server-side.
+	// Sounds, filters, and languages HTMX endpoints filter server-side with copy buttons.
 	a := &API{}
 	wSounds := httptest.NewRecorder()
 	a.voicesListSounds(wSounds, httptest.NewRequest(http.MethodGet, "/voices/list/sounds?q=137", nil))
 	assert.Equal(t, http.StatusOK, wSounds.Code)
 	assert.Contains(t, wSounds.Body.String(), "[137]")
+	assert.Contains(t, wSounds.Body.String(), `data-clipboard-text="[137]"`)
 
 	wFilters := httptest.NewRecorder()
 	a.voicesListFilters(wFilters, httptest.NewRequest(http.MethodGet, "/voices/list/filters?q=echo", nil))
 	assert.Equal(t, http.StatusOK, wFilters.Code)
 	assert.Contains(t, strings.ToLower(wFilters.Body.String()), "echo")
+	assert.Contains(t, wFilters.Body.String(), `data-clipboard-text="{`)
+
+	wLangs := httptest.NewRecorder()
+	a.voicesListLanguages(wLangs, httptest.NewRequest(http.MethodGet, "/voices/list/languages?q=tatar", nil))
+	assert.Equal(t, http.StatusOK, wLangs.Code)
+	assert.Contains(t, wLangs.Body.String(), "{tt}")
+	assert.Contains(t, wLangs.Body.String(), `data-src="/languages/tt/sample"`)
+	assert.Contains(t, wLangs.Body.String(), `data-clipboard-text="{tt} "`)
 }

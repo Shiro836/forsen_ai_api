@@ -192,10 +192,12 @@ func (api *API) NewRouter() *chi.Mux {
 		router.Get("/voices/list/sounds", http.HandlerFunc(api.voicesListSounds))
 		router.Get("/voices/list/filters", http.HandlerFunc(api.voicesListFilters))
 		router.Get("/voices/list/melodies", http.HandlerFunc(api.voicesListMelodies))
+		router.Get("/voices/list/languages", http.HandlerFunc(api.voicesListLanguages))
 		router.Get("/voices/{voice}/sample", http.HandlerFunc(api.voiceSample))
 		router.Get("/sounds/{id}", http.HandlerFunc(api.soundGet))
 		router.Get("/filters/{id}/sample", http.HandlerFunc(api.filterSample))
 		router.Get("/emotions/{name}/sample", http.HandlerFunc(api.emotionSample))
+		router.Get("/languages/{code}/sample", http.HandlerFunc(api.languageSample))
 		router.Get("/extra/old/sample", http.HandlerFunc(api.oldSample))
 		router.Get("/melodies/{id}/sample", http.HandlerFunc(api.melodySample))
 

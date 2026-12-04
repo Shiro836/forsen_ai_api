@@ -921,14 +921,16 @@ type voicesListPage struct {
 	PageURL    string
 	ListURL    string
 
-	Sounds        []soundItem
-	TotalSounds   int
-	Filters       []filterItem
-	TotalFilters  int
-	Emotions      []string
-	Melodies      []ai.Melody
-	TotalMelodies int
-	HasSinging    bool
+	Sounds         []soundItem
+	TotalSounds    int
+	Filters        []filterItem
+	TotalFilters   int
+	Emotions       []string
+	Melodies       []ai.Melody
+	TotalMelodies  int
+	HasSinging     bool
+	Languages      []ai.Language
+	TotalLanguages int
 }
 
 type voiceItem struct {
@@ -1029,12 +1031,13 @@ func buildVoicesPage(r *http.Request, items []db.PublicShortName, pageURL, listU
 		Filtered:      query != "" || newOnly || sortMode != "trending",
 		PageURL:       pageURL,
 		ListURL:       listURL,
-		TotalSounds:   len(soundItems),
-		TotalFilters:  len(filterItems),
-		Emotions:      ai.EmotionNames,
-		Melodies:      melodies,
-		TotalMelodies: len(melodies),
-		HasSinging:    len(melodies) > 0,
+		TotalSounds:    len(soundItems),
+		TotalFilters:   len(filterItems),
+		Emotions:       ai.EmotionNames,
+		Melodies:       melodies,
+		TotalMelodies:  len(melodies),
+		HasSinging:     len(melodies) > 0,
+		TotalLanguages: len(ai.Languages),
 	}
 }
 
@@ -1186,6 +1189,21 @@ func (api *API) voicesListMelodies(w http.ResponseWriter, r *http.Request) {
 	_ = html.ExecuteTemplate(w, "voices-melodies-results", &voicesListPage{
 		Melodies:      filtered,
 		TotalMelodies: len(all),
+	})
+}
+
+func (api *API) voicesListLanguages(w http.ResponseWriter, r *http.Request) {
+	terms := queryTerms(r.URL.Query().Get("q"))
+	filtered := make([]ai.Language, 0, len(ai.Languages))
+	for _, l := range ai.Languages {
+		hay := buildSearchText(fmt.Sprintf("{%s} %s", l.Code, l.Code), l.Name)
+		if matchesQuery(hay, terms) {
+			filtered = append(filtered, l)
+		}
+	}
+	_ = html.ExecuteTemplate(w, "voices-languages-results", &voicesListPage{
+		Languages:      filtered,
+		TotalLanguages: len(ai.Languages),
 	})
 }
 

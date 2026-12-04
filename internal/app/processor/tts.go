@@ -73,9 +73,10 @@ func (s *Service) TTSWithTimings(ctx context.Context, msg string, refAudio []byt
 		return nil, nil, err
 	}
 
-	// align against what the engine actually spoke: the emotion marker is
+	// align against what the engine actually spoke: inline markers are
 	// consumed inside the engine and absent from the audio
 	alignText, _ := ai.ExtractEmotions(text)
+	alignText, _ = ai.ExtractLanguage(alignText)
 
 	// an engine with a code aligner already returned one timing per word
 	// (index-tts --code_aligner, StyleTTS2): nothing left for the audio aligner
@@ -381,6 +382,10 @@ func (s *Service) lexUniversal(ctx context.Context, userSettings *db.UserSetting
 			return true
 		}
 
+		if ai.IsLanguage(filter) {
+			return true
+		}
+
 		if spec, ok := singSpec(filter); ok {
 			if s.singer == nil {
 				return false
@@ -464,6 +469,7 @@ const singFilter = "sing"
 
 type actionFilters struct {
 	emotions     []string
+	language     string
 	audioFilters []string
 	oldTTS       bool
 	sing         bool
@@ -491,6 +497,8 @@ func parseFilters(filters []string) actionFilters {
 			r.oldTTS = true
 		case ai.IsEmotion(f):
 			r.emotions = append(r.emotions, f)
+		case ai.IsLanguage(f):
+			r.language = strings.ToLower(f)
 		default:
 			r.audioFilters = append(r.audioFilters, f)
 		}

@@ -52,17 +52,12 @@ func InsertEmotions(text string, emotions []string) string {
 // ExtractEmotions strips the marker produced by InsertEmotions and returns the
 // clean text together with the encoded emotion tags.
 func ExtractEmotions(text string) (string, []string) {
-	rest, ok := strings.CutPrefix(text, emotionMarkerStart)
+	clean, names, ok := extractControlMarker(text, emotionMarkerStart)
 	if !ok {
 		return text, nil
 	}
 
-	names, cleanText, ok := strings.Cut(rest, emotionMarkerEnd)
-	if !ok {
-		return text, nil
-	}
-
-	return cleanText, dedupeEmotions(strings.Split(names, ","))
+	return clean, dedupeEmotions(strings.Split(names, ","))
 }
 
 // EmotionVector builds the 8-dim IndexTTS emotion vector for the given tags,

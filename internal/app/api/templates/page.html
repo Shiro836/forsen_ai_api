@@ -213,12 +213,12 @@
 
                 if (!(await copyText(text))) return;
                 if (!btn.dataset.copiedLabel) return;
-                if (!btn.dataset.copyLabel) btn.dataset.copyLabel = btn.textContent;
+                if (!btn.dataset.copyHtml) btn.dataset.copyHtml = btn.innerHTML;
                 clearTimeout(timers.get(btn));
                 btn.textContent = btn.dataset.copiedLabel;
                 btn.classList.add('border-emerald-600', 'text-emerald-600', 'dark:border-emerald-400', 'dark:text-emerald-400');
                 timers.set(btn, setTimeout(function () {
-                    btn.textContent = btn.dataset.copyLabel;
+                    btn.innerHTML = btn.dataset.copyHtml;
                     btn.classList.remove('border-emerald-600', 'text-emerald-600', 'dark:border-emerald-400', 'dark:text-emerald-400');
                 }, 1200));
             });

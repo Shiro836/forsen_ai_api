@@ -53,8 +53,9 @@ var _ TTSEngine = (*StyleTTSClient)(nil)
 func (c *StyleTTSClient) TTS(ctx context.Context, msg string, refAudio []byte) ([]byte, []whisperx.Timiing, error) {
 	start := time.Now()
 
-	// StyleTTS has no emotion control; drop the marker so it isn't spoken.
+	// StyleTTS has no emotion or language control; drop markers so they aren't spoken.
 	msg, _ = ExtractEmotions(msg)
+	msg, _ = ExtractLanguage(msg)
 
 	req := &ttsReq{
 		Text:     msg,
