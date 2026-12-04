@@ -177,11 +177,11 @@ func ToItem(m MessageRow, opts ItemOptions) Item {
 }
 
 func typeLabel(m MessageRow) string {
+	if m.RewardType >= 0 {
+		return db.TwitchRewardType(m.RewardType).String()
+	}
 	if m.RewardID == "" {
 		return "Chat TTS"
 	}
-	if m.RewardType < 0 {
-		return "unknown"
-	}
-	return db.TwitchRewardType(m.RewardType).String()
+	return "unknown"
 }

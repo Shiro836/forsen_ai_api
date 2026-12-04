@@ -66,6 +66,8 @@ const (
 	EventKindStreak        EventKind = "streak"
 	EventKindFollow        EventKind = "follow"
 	EventKindDonation      EventKind = "donation"
+	EventKindCommandTTS    EventKind = "command_tts"
+	EventKindCommandAI     EventKind = "command_ai"
 )
 
 const BitsPerUSD = 100
@@ -120,7 +122,7 @@ var eventLanes = []struct {
 }
 
 // EventLane is the class of a message that came from an event with no reward
-// behind it; ok is false for chat and for redemptions.
+// behind it; ok is false for chat, chat commands, and redemptions.
 func (m *TwitchMessage) EventLane() (class MsgClass, ok bool) {
 	if m.RewardID != "" || m.Event == nil {
 		return "", false
@@ -133,11 +135,27 @@ func (m *TwitchMessage) EventLane() (class MsgClass, ok bool) {
 	return "", false
 }
 
+// CommandRewardType returns the universal reward type for !tts / !ai chat commands.
+func (m *TwitchMessage) CommandRewardType() (TwitchRewardType, bool) {
+	if m.RewardID != "" || m.Event == nil {
+		return 0, false
+	}
+	switch m.Event.Kind {
+	case EventKindCommandTTS:
+		return TwitchRewardUniversalTTS, true
+	case EventKindCommandAI:
+		return TwitchRewardUniversalAI, true
+	default:
+		return 0, false
+	}
+}
+
 var msgClassExpr = func() string {
 	var eventLane strings.Builder
 	for _, lane := range eventLanes {
 		fmt.Fprintf(&eventLane, " when '%s' then '%s'", lane.kind, lane.class)
 	}
+	fmt.Fprintf(&eventLane, " when '%s' then '%s' when '%s' then '%s'", EventKindCommandTTS, MsgClassReward, EventKindCommandAI, MsgClassReward)
 
 	return `(case
 	when coalesce(msg_queue.msg->>'reward_id', '') = '' then coalesce(case msg_queue.msg->'event'->>'kind'` + eventLane.String() + ` end, 'chat')

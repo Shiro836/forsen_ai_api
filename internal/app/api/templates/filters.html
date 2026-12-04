@@ -56,6 +56,14 @@
                 </div>
 
                 <div class="flex items-center pb-2 pt-4">
+                    <label for="chat_commands" class="flex items-center cursor-pointer">
+                        <input type="checkbox" id="chat_commands" name="chat_commands" class="mr-2 w-4 h-4" {{ if .ChatCommands }}checked{{ end }}>
+                        Allow !tts and !ai chat commands
+                    </label>
+                    {{ template "help-tip" "Anyone in chat can use !tts (universal tts) and !ai (universal ai)." }}
+                </div>
+
+                <div class="flex items-center pb-2 pt-4">
                     <label for="disable_audio_normalization" class="flex items-center cursor-pointer">
                         <input type="checkbox" id="disable_audio_normalization" name="disable_audio_normalization" class="mr-2 w-4 h-4" {{ if .DisableAudioNormalization }}checked{{ end }}>
                         Disable audio normalization

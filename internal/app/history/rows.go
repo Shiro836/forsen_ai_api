@@ -154,6 +154,8 @@ func Flatten(r db.ExportRow) Flat {
 	}
 	if r.RewardType != nil {
 		m.RewardType = int8(*r.RewardType)
+	} else if rt, ok := r.Msg.CommandRewardType(); ok {
+		m.RewardType = int8(rt)
 	}
 	if !hasArchive {
 		return Flat{Message: m}

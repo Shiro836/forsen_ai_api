@@ -235,3 +235,29 @@ func TestYieldingLanes(t *testing.T) {
 		t.Fatalf("YieldingLanes = %v, want none", got)
 	}
 }
+
+func TestCommandRewardType(t *testing.T) {
+	cases := []struct {
+		name string
+		msg  TwitchMessage
+		want TwitchRewardType
+		ok   bool
+	}{
+		{"tts command", TwitchMessage{Message: "hi", Event: &EventMeta{Kind: EventKindCommandTTS}}, TwitchRewardUniversalTTS, true},
+		{"ai command", TwitchMessage{Message: "hi", Event: &EventMeta{Kind: EventKindCommandAI}}, TwitchRewardUniversalAI, true},
+		{"reward id wins", TwitchMessage{Message: "hi", RewardID: "r", Event: &EventMeta{Kind: EventKindCommandTTS}}, 0, false},
+		{"plain chat", TwitchMessage{Message: "hi"}, 0, false},
+		{"other event", TwitchMessage{Message: "hi", Event: &EventMeta{Kind: EventKindCheer}}, 0, false},
+	}
+	for _, tc := range cases {
+		got, ok := tc.msg.CommandRewardType()
+		if ok != tc.ok || got != tc.want {
+			t.Errorf("%s: CommandRewardType() = (%v, %v), want (%v, %v)", tc.name, got, ok, tc.want, tc.ok)
+		}
+		if tc.ok {
+			if lane, isLane := tc.msg.EventLane(); isLane {
+				t.Errorf("%s: EventLane() = (%v, true), want false", tc.name, lane)
+			}
+		}
+	}
+}

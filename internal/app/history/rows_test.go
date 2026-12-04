@@ -159,7 +159,26 @@ func TestToItem(t *testing.T) {
 
 	chat := m
 	chat.RewardID = ""
+	chat.RewardType = -1
 	if got := ToItem(chat, ItemOptions{}).Type; got != "Chat TTS" {
 		t.Errorf("chat type = %q", got)
+	}
+
+	for _, tc := range []struct {
+		kind db.EventKind
+		want string
+	}{
+		{db.EventKindCommandTTS, "BAJ TTS"},
+		{db.EventKindCommandAI, "BAJ AI"},
+	} {
+		cmdRow := exportRow(t, nil, nil)
+		cmdRow.RewardType = nil
+		cmdRow.CardID = nil
+		cmdRow.CardName = ""
+		cmdRow.Msg = db.TwitchMessage{TwitchLogin: "viewer", Message: "hi", Event: &db.EventMeta{Kind: tc.kind}}
+		got := ToItem(Flatten(cmdRow).Message, ItemOptions{}).Type
+		if got != tc.want {
+			t.Errorf("%s type = %q, want %q", tc.kind, got, tc.want)
+		}
 	}
 }

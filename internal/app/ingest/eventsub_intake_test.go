@@ -201,4 +201,38 @@ func TestSubscriptions(t *testing.T) {
 
 	assert.Equal(t, map[string]string{"broadcaster_user_id": "7", "user_id": "7"}, subKey{helix.EventSubTypeChannelChatMessage, "7"}.condition())
 	assert.Equal(t, map[string]string{"broadcaster_user_id": "7", "moderator_user_id": "7"}, subKey{helix.EventSubTypeChannelFollow, "7"}.condition())
+
+	commandsOnly := &db.IngestUser{TwitchUserID: 7, Settings: db.UserSettings{ChatCommands: true}, TokenScopes: chatScopes}
+	assert.Equal(t, []string{helix.EventSubTypeChannelChatMessage}, types(commandsOnly))
+}
+
+func TestUsesIngest(t *testing.T) {
+	assert.False(t, usesIngest(&db.IngestUser{}))
+	assert.True(t, usesIngest(&db.IngestUser{HasRewardButton: true}))
+	assert.True(t, usesIngest(&db.IngestUser{Settings: db.UserSettings{ChatCommands: true}}))
+}
+
+func TestParseChatCommand(t *testing.T) {
+	cases := []struct {
+		input string
+		kind  db.EventKind
+		body  string
+		ok    bool
+	}{
+		{"!tts hello world", db.EventKindCommandTTS, "hello world", true},
+		{"!ai forsen: hi", db.EventKindCommandAI, "forsen: hi", true},
+		{"!TTS   spaced out  ", db.EventKindCommandTTS, "spaced out", true},
+		{"!Ai\ttabbed", db.EventKindCommandAI, "tabbed", true},
+		{"!tts", "", "", false},
+		{"!ai   ", "", "", false},
+		{"!tts2 hello", "", "", false},
+		{"!aids hello", "", "", false},
+		{"hello !tts world", "", "", false},
+	}
+	for _, tc := range cases {
+		kind, body, ok := parseChatCommand(tc.input)
+		assert.Equal(t, tc.ok, ok, tc.input)
+		assert.Equal(t, tc.kind, kind, tc.input)
+		assert.Equal(t, tc.body, body, tc.input)
+	}
 }

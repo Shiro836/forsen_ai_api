@@ -145,7 +145,7 @@ func (s *Service) pollUsers(ctx context.Context) {
 // A granted streamer we could never act for is not worth an IRC join. Bits is
 // not asked: it is on until turned off, so it says nothing about who uses us.
 func usesIngest(u *db.IngestUser) bool {
-	if u.HasRewardButton {
+	if u.HasRewardButton || u.Settings.ChatCommands {
 		return true
 	}
 	for _, class := range []db.MsgClass{db.MsgClassChat, db.MsgClassSub, db.MsgClassRaid, db.MsgClassStreak, db.MsgClassFollow} {
@@ -312,6 +312,15 @@ func (s *Service) handleChatLine(line chatLine, from feed) {
 	case len(line.rewardID) != 0:
 	case line.cheered > 0 && userCfg.settings.LaneEnabled(db.MsgClassBits):
 		in.msg.Event = &db.EventMeta{Kind: db.EventKindCheer, Bits: line.cheered, USD: float64(line.cheered) / db.BitsPerUSD}
+	case userCfg.settings.ChatCommands:
+		if kind, body, ok := parseChatCommand(line.text); ok {
+			in.msg.Message = body
+			in.msg.Event = &db.EventMeta{Kind: kind}
+			break
+		}
+		if !userCfg.settings.LaneEnabled(db.MsgClassChat) {
+			return
+		}
 	case !userCfg.settings.LaneEnabled(db.MsgClassChat):
 		return
 	}
@@ -450,6 +459,30 @@ func (s *Service) push(ctx context.Context, channel string, userCfg *ingestUserC
 	} else {
 		logger.Info("message was queued already", "queue_id", queueID)
 	}
+}
+
+func parseChatCommand(message string) (db.EventKind, string, bool) {
+	trimmed := strings.TrimSpace(message)
+	sep := strings.IndexAny(trimmed, " \t")
+	if sep < 0 {
+		return "", "", false
+	}
+
+	var kind db.EventKind
+	switch strings.ToLower(trimmed[:sep]) {
+	case "!tts":
+		kind = db.EventKindCommandTTS
+	case "!ai":
+		kind = db.EventKindCommandAI
+	default:
+		return "", "", false
+	}
+
+	body := strings.TrimSpace(trimmed[sep+1:])
+	if body == "" {
+		return "", "", false
+	}
+	return kind, body, true
 }
 
 func parseVoiceCommand(message string) (string, bool) {

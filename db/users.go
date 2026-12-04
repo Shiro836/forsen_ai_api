@@ -107,6 +107,7 @@ type UserSettings struct {
 	Token          string        `json:"token,omitempty"`
 
 	IngestAllMessages bool `json:"ingest_all_messages,omitempty"` // When true, ingest all chat messages, not just reward redemptions
+	ChatCommands      bool `json:"chat_commands,omitempty"`
 
 	// Off leaves redemptions open on Twitch, where mods can still refund them
 	// by hand; a completed redemption cannot be refunded.

@@ -346,3 +346,33 @@ func TestContainersLiveChatEvents(t *testing.T) {
 	}
 	t.Logf("rows by lane: %v, by kind: %v", seen, kinds)
 }
+
+func TestContainersChatCommandsIngest(t *testing.T) {
+	f := newFixture(t)
+	f.service.activeUsers[streamerLogin].settings = db.UserSettings{}
+
+	f.service.handleChatLine(chatLine{channel: streamerLogin, id: "m0", viewerID: 7, viewer: "viewer", text: "!tts ignored when off"}, feedChat)
+	if len(f.rows()) != 0 {
+		t.Fatalf("command queued while disabled: %+v", f.rows())
+	}
+
+	f.service.activeUsers[streamerLogin].settings.ChatCommands = true
+	f.service.handleChatLine(chatLine{channel: streamerLogin, id: "m1", viewerID: 7, viewer: "viewer", text: "plain chat ignored"}, feedChat)
+	f.service.handleChatLine(chatLine{channel: streamerLogin, id: "m2", viewerID: 7, viewer: "viewer", text: "!tts   "}, feedChat)
+
+	ttsLine := chatLine{channel: streamerLogin, id: "m3", viewerID: 7, viewer: "viewer", text: "!tts forsen: hello"}
+	f.service.handleChatLine(ttsLine, feedChat)
+	f.service.handleChatLine(ttsLine, feedEventSub)
+	f.service.handleChatLine(chatLine{channel: streamerLogin, id: "m4", viewerID: 7, viewer: "viewer", text: "!AI what is up"}, feedEventSub)
+
+	rows := f.rows()
+	if len(rows) != 2 {
+		t.Fatalf("got %d rows, want 2: %+v", len(rows), rows)
+	}
+	if rows[0].TwitchMessage.Message != "forsen: hello" || rows[0].TwitchMessage.Event == nil || rows[0].TwitchMessage.Event.Kind != db.EventKindCommandTTS {
+		t.Fatalf("first row = %+v", rows[0].TwitchMessage)
+	}
+	if rows[1].TwitchMessage.Message != "what is up" || rows[1].TwitchMessage.Event == nil || rows[1].TwitchMessage.Event.Kind != db.EventKindCommandAI {
+		t.Fatalf("second row = %+v", rows[1].TwitchMessage)
+	}
+}

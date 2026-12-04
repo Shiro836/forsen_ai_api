@@ -467,3 +467,33 @@ func TestContainersYieldingLaneIsPreempted(t *testing.T) {
 		t.Fatal("follow was not preempted by a queued sub")
 	}
 }
+
+func TestContainersChatCommandsClaimAsReward(t *testing.T) {
+	f := newFixture(t)
+	chat := f.push("a", "plain chat", "")
+	ttsCmd := f.pushEvent(db.EventKindCommandTTS)
+	aiCmd := f.pushEvent(db.EventKindCommandAI)
+
+	for _, want := range []struct {
+		id         uuid.UUID
+		rewardType db.TwitchRewardType
+	}{
+		{ttsCmd, db.TwitchRewardUniversalTTS},
+		{aiCmd, db.TwitchRewardUniversalAI},
+	} {
+		msg, _ := f.claimWith(rewardFirst)
+		if msg.ID != want.id || msg.Class != db.MsgClassReward {
+			t.Fatalf("claimed %v (%q), want %v (reward)", msg.ID, msg.Class, want.id)
+		}
+		if rt, ok := msg.TwitchMessage.CommandRewardType(); !ok || rt != want.rewardType {
+			t.Fatalf("CommandRewardType = (%v, %v), want (%v, true)", rt, ok, want.rewardType)
+		}
+		if err := f.q.Complete(context.Background(), want.id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if s := f.status(chat); s != db.MsgStatusDeleted {
+		t.Fatalf("chat status %s, want Deleted after reward-class command claimed", s)
+	}
+}

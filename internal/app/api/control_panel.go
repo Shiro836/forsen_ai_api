@@ -331,7 +331,10 @@ loop:
 					request              = dbMessage.TwitchMessage.Message
 				)
 
-				if lane, ok := dbMessage.TwitchMessage.EventLane(); ok {
+				if rt, ok := dbMessage.TwitchMessage.CommandRewardType(); ok {
+					rewardTypeStr = rt.String()
+					charName = "-"
+				} else if lane, ok := dbMessage.TwitchMessage.EventLane(); ok {
 					if settings == nil {
 						settings, err = api.db.GetUserSettings(r.Context(), targetUser.ID)
 						if err != nil {

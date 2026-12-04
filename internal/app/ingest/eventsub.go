@@ -96,7 +96,7 @@ func desiredSubscriptions(u *db.IngestUser) []subKey {
 	}
 
 	readsChat := !slices.ContainsFunc(chatScopes, func(scope string) bool { return !slices.Contains(u.TokenScopes, scope) })
-	if readsChat && (u.HasRewardButton || lane(db.MsgClassBits) || lane(db.MsgClassChat)) {
+	if readsChat && (u.HasRewardButton || u.Settings.ChatCommands || lane(db.MsgClassBits) || lane(db.MsgClassChat)) {
 		eventTypes = append(eventTypes, helix.EventSubTypeChannelChatMessage)
 	}
 	if readsChat && (lane(db.MsgClassSub) || lane(db.MsgClassRaid) || lane(db.MsgClassStreak)) {

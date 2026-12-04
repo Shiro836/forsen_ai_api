@@ -242,7 +242,7 @@ func (p *Processor) processLoop(ctx context.Context, eventWriter conns.EventWrit
 		cancel()
 
 		// The skip already refunded a skipped one; one cut by a restart stays open.
-		if msg.Class == db.MsgClassReward && !state.IsSkipped(msg.ID) && ctx.Err() == nil {
+		if msg.Class == db.MsgClassReward && msg.TwitchMessage.RewardID != "" && !state.IsSkipped(msg.ID) && ctx.Err() == nil {
 			status := redemptionFulfilled
 			if procErr != nil || !userSettings.LaneEnabled(msg.Class) {
 				status = redemptionCanceled
@@ -275,7 +275,13 @@ func (p *Processor) processNextMessage(ctx context.Context, eventWriter conns.Ev
 		return nil
 	}
 
-	if !userSettings.LaneEnabled(msg.Class) {
+	cmdRewardType, isCmd := msg.TwitchMessage.CommandRewardType()
+	if isCmd {
+		if !userSettings.ChatCommands {
+			outcome = archive.OutcomeBulkSkipped
+			return nil
+		}
+	} else if !userSettings.LaneEnabled(msg.Class) {
 		// Paid-for rows are dropped one by one instead, so each gets its refund.
 		if msg.Class == db.MsgClassChat {
 			if _, err := p.queue.Purge(ctx, broadcaster.ID, db.MsgClassChat); err != nil {
@@ -322,7 +328,15 @@ func (p *Processor) processNextMessage(ctx context.Context, eventWriter conns.Ev
 		cardID     *uuid.UUID
 		rewardType db.TwitchRewardType
 	)
-	if _, ok := msg.TwitchMessage.EventLane(); ok {
+	if isCmd {
+		rewardType = cmdRewardType
+		if msg.TwitchMessage.TwitchUserID != 0 {
+			if err := p.db.IncrementChatUserRewardCount(ctx, msg.TwitchMessage.TwitchUserID, msg.TwitchMessage.TwitchLogin); err != nil {
+				logger.Warn("failed to increment reward count", "err", err)
+			}
+		}
+		monitoring.AppMetrics.RewardRedeems.WithLabelValues(broadcaster.TwitchLogin, rewardType.String()).Inc()
+	} else if _, ok := msg.TwitchMessage.EventLane(); ok {
 		action := userSettings.EventAction(msg.Class)
 		if msg.TwitchMessage.Event.Kind == db.EventKindResub {
 			action = userSettings.ResubEventAction()

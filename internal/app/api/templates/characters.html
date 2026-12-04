@@ -87,7 +87,13 @@
         </button>
     </div>
 
-    <div id="chars-filters" class="mt-8 pt-6 border-t {{template "ui-border-clr"}} flex flex-col gap-3">
+    <p class="mt-4 text-sm text-gray-600 dark:text-gray-300">
+        Not an affiliate? Use <code class="font-mono font-semibold">!tts</code> and <code class="font-mono font-semibold">!ai</code> in chat (enable in
+        <a href="/filters" hx-get="/filters" hx-select="#tab-content" hx-swap="outerHTML" hx-target="#tab-content" hx-push-url="true" hx-sync="#tabs:abort"
+            class="font-medium underline underline-offset-2 text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white">Settings</a>).
+    </p>
+
+    <div id="chars-filters" class="mt-6 pt-6 border-t {{template "ui-border-clr"}} flex flex-col gap-3">
         <div class="flex flex-wrap items-center gap-3">
             {{ template "chars-search-input" . }}
             <select name="sort" aria-label="Sort" class="{{template "input-class"}} px-2.5 py-1.5 text-sm"
