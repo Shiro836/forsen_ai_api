@@ -59,7 +59,7 @@ func TestChunkLocalWords(t *testing.T) {
 	require.True(t, got[0].Censored)
 }
 
-func TestCensoredWordsMaskedOnOverlay(t *testing.T) {
+func TestCensoredWordsKeepDisplayTextOnOverlay(t *testing.T) {
 	s := &Service{}
 	logger := slog.Default()
 	spoken := "gain eagers now"
@@ -71,14 +71,13 @@ func TestCensoredWordsMaskedOnOverlay(t *testing.T) {
 
 	words := s.alignChunkWords(context.Background(), logger, spoken, spoken, nil, time.Second, 0, time.Second, engine)
 	require.Len(t, words, 3)
-	require.Equal(t, "(filtered)", words[0].W)
-	require.Equal(t, "(filtered)", words[1].W)
+	require.Equal(t, "gain", words[0].W)
+	require.Equal(t, "eagers", words[1].W)
 	require.Equal(t, "now", words[2].W)
-	require.Equal(t, "(filtered) (filtered) now", joinTrackWords(words))
 
 	batch := wordsFromTimings(spoken, engine, time.Second)
-	require.Equal(t, "(filtered)", batch[0].W)
-	require.Equal(t, "(filtered)", batch[1].W)
+	require.Equal(t, "gain", batch[0].W)
+	require.Equal(t, "eagers", batch[1].W)
 	require.Equal(t, "now", batch[2].W)
 }
 

@@ -115,9 +115,6 @@ func wordsFromTimings(text string, timings []whisperx.Timiing, total time.Durati
 	if len(timings) == len(fields) {
 		words := make([]trackWord, len(fields))
 		for i, f := range fields {
-			if timings[i].Censored {
-				f = "(filtered)"
-			}
 			words[i] = trackWord{W: f, S: timings[i].Start.Milliseconds(), E: timings[i].End.Milliseconds()}
 		}
 		return words
@@ -185,23 +182,6 @@ func wavDuration(data []byte) (time.Duration, bool) {
 	return 0, false
 }
 
-func hasCensoredTiming(timings []whisperx.Timiing) bool {
-	for _, t := range timings {
-		if t.Censored {
-			return true
-		}
-	}
-	return false
-}
-
-func joinTrackWords(words []trackWord) string {
-	parts := make([]string, len(words))
-	for i, w := range words {
-		parts[i] = w.W
-	}
-	return strings.Join(parts, " ")
-}
-
 // chunkLocalWords shifts the engine's stream-absolute word timings to be
 // relative to the chunk that starts at offset. nil in, nil out.
 func chunkLocalWords(words []whisperx.Timiing, offset time.Duration) []whisperx.Timiing {
@@ -232,9 +212,6 @@ func (s *Service) alignChunkWords(ctx context.Context, logger *slog.Logger, spok
 	if display == spoken && len(engineWords) == len(fields) {
 		words := make([]trackWord, len(fields))
 		for i, f := range fields {
-			if engineWords[i].Censored {
-				f = "(filtered)"
-			}
 			words[i] = trackWord{W: f, S: engineWords[i].Start.Milliseconds(), E: engineWords[i].End.Milliseconds()}
 		}
 		return words
@@ -435,9 +412,6 @@ func (s *Service) playTTSStreaming(ctx context.Context, logger *slog.Logger, eve
 			// speech bounds arrive stream-absolute from the engine; make them
 			// chunk-local for the interpolation fallback
 			words := s.alignChunkWords(ctx, logger, chunk.Text, displayText, chunk.Audio, chunkDur, chunk.SpeechStart-offset, chunk.SpeechEnd-offset, chunkLocalWords(chunk.Words, offset))
-			if hasCensoredTiming(chunk.Words) && len(words) > 0 {
-				displayText = joinTrackWords(words)
-			}
 			for i := range words {
 				words[i].S += offset.Milliseconds()
 				words[i].E += offset.Milliseconds()

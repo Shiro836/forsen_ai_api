@@ -226,9 +226,6 @@ func (s *Service) playTTS(ctx context.Context, logger *slog.Logger, eventWriter 
 	displayMsg := artfilter.Detect(msg).Mask(msg, artPlaceholder)
 
 	words := wordsFromTimings(displayMsg, textTimings, audioLen)
-	if hasCensoredTiming(textTimings) && len(words) > 0 {
-		displayMsg = joinTrackWords(words)
-	}
 
 	done := make(chan struct{})
 
