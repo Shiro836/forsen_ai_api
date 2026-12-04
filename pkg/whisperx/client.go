@@ -33,9 +33,10 @@ func New(httpClient HTTPClient, cfg *Config) *Client {
 }
 
 type Timiing struct {
-	Text  string
-	Start time.Duration
-	End   time.Duration
+	Text     string
+	Start    time.Duration
+	End      time.Duration
+	Censored bool
 }
 
 type transcript struct {

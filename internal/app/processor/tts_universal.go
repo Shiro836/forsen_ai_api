@@ -211,9 +211,10 @@ func (s *Service) craftUniversalTTSAudio(ctx context.Context, logger *slog.Logge
 
 		for _, timing := range job.timings {
 			combinedTimings = append(combinedTimings, whisperx.Timiing{
-				Text:  timing.Text,
-				Start: placement.Start + time.Duration(float64(timing.Start)*scale),
-				End:   placement.Start + time.Duration(float64(timing.End)*scale),
+				Text:     timing.Text,
+				Start:    placement.Start + time.Duration(float64(timing.Start)*scale),
+				End:      placement.Start + time.Duration(float64(timing.End)*scale),
+				Censored: timing.Censored,
 			})
 		}
 	}

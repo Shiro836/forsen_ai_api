@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"app/db"
 	"app/pkg/whisperx"
 
 	"github.com/stretchr/testify/require"
@@ -52,7 +53,47 @@ func TestAlignChunkWordsUsesEngineWords(t *testing.T) {
 
 func TestChunkLocalWords(t *testing.T) {
 	require.Nil(t, chunkLocalWords(nil, time.Second))
-	got := chunkLocalWords([]whisperx.Timiing{{Text: "a", Start: 3 * time.Second, End: 3500 * time.Millisecond}}, 2*time.Second)
+	got := chunkLocalWords([]whisperx.Timiing{{Text: "a", Start: 3 * time.Second, End: 3500 * time.Millisecond, Censored: true}}, 2*time.Second)
 	require.Equal(t, time.Second, got[0].Start)
 	require.Equal(t, 1500*time.Millisecond, got[0].End)
+	require.True(t, got[0].Censored)
+}
+
+func TestCensoredWordsMaskedOnOverlay(t *testing.T) {
+	s := &Service{}
+	logger := slog.Default()
+	spoken := "gain eagers now"
+	engine := []whisperx.Timiing{
+		{Text: "gain", Start: 100 * time.Millisecond, End: 300 * time.Millisecond, Censored: true},
+		{Text: "eagers", Start: 300 * time.Millisecond, End: 700 * time.Millisecond, Censored: true},
+		{Text: "now", Start: 750 * time.Millisecond, End: 1000 * time.Millisecond},
+	}
+
+	words := s.alignChunkWords(context.Background(), logger, spoken, spoken, nil, time.Second, 0, time.Second, engine)
+	require.Len(t, words, 3)
+	require.Equal(t, "(filtered)", words[0].W)
+	require.Equal(t, "(filtered)", words[1].W)
+	require.Equal(t, "now", words[2].W)
+	require.Equal(t, "(filtered) (filtered) now", joinTrackWords(words))
+
+	batch := wordsFromTimings(spoken, engine, time.Second)
+	require.Equal(t, "(filtered)", batch[0].W)
+	require.Equal(t, "(filtered)", batch[1].W)
+	require.Equal(t, "now", batch[2].W)
+}
+
+func TestGlobalSwearsAllowsNormalArabicKoreanChinese(t *testing.T) {
+	s := &Service{logger: slog.Default()}
+	settings := &db.UserSettings{}
+	clean := []string{
+		"يا إلهي، شكراً جزيلاً لك",
+		"مرحبا كيف حالك اليوم",
+		"البث اليوم كان رائعا، شكرا لك",
+		"세상에, 정말 감사합니다",
+		"天哪，太感谢你了",
+	}
+	for _, text := range clean {
+		require.Empty(t, s.regexSpans(settings, text), "unexpected regex hit on %q", text)
+	}
+	require.NotEmpty(t, s.regexSpans(settings, "يا نيجا"))
 }

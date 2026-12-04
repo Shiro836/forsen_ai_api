@@ -43,38 +43,15 @@ var GlobalSwears = []string{
 
 	`\bg?rap(e|ist|ing|ed)\b`,
 
-	// china n and g chars
-	`内`,
-	`那`,
-	`哪`,
-	`个`,
-	`阁`,
-	`噶`,
-	`米`,
-	`布`,
-	`布`,
-	`克`,
-	`尼`,
-	`克`,
-	`发`,
-	`克`,
-	`橘`,
-	`子`,
-
-	// korean
-	`내`,
-	`네`,
-	`가`,
-	`거`,
-	`니`,
-
-	// arab
+	// multi-char CJK / Japanese / Arabic unambiguous slur spellings
+	`尼哥`,
+	`黑鬼`,
+	`ニガー`,
 	`نيجا`,
-	`نيج`,
-	`ن`,
-	`ي`,
-	`ج`,
-	`ا`,
+	`نيجر`,
+	`نيغر`,
+	`نيغا`,
+	`فاجوت`,
 }
 
 // cmonBruh

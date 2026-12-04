@@ -76,7 +76,8 @@ type IndexTTSWord struct {
 	End   float64 `json:"end"`
 	// Aligned is false when the engine interpolated the word (emote, emoji,
 	// nothing alignable); absent from older engines.
-	Aligned *bool `json:"aligned,omitempty"`
+	Aligned  *bool `json:"aligned,omitempty"`
+	Censored bool  `json:"censored,omitempty"`
 }
 
 // IndexTTSSegment is one sentence-level time mark returned by the server. Words
@@ -105,9 +106,10 @@ func wordTimings(segments []IndexTTSSegment) []whisperx.Timiing {
 	for _, seg := range segments {
 		for _, w := range seg.Words {
 			timings = append(timings, whisperx.Timiing{
-				Text:  w.Word,
-				Start: time.Duration(w.Start * float64(time.Second)),
-				End:   time.Duration(w.End * float64(time.Second)),
+				Text:     w.Word,
+				Start:    time.Duration(w.Start * float64(time.Second)),
+				End:      time.Duration(w.End * float64(time.Second)),
+				Censored: w.Censored,
 			})
 		}
 	}
