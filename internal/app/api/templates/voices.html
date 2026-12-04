@@ -255,9 +255,32 @@
 				<summary class="cursor-pointer text-base font-semibold select-none">
 					Languages ({{ .TotalLanguages }}) <span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-emerald-600 text-white align-middle">NEW</span>
 				</summary>
-				<p class="pt-2 text-xs text-gray-600 dark:text-gray-300">
-					Auto-detected by default. Force with <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{fr}"}} bonjour {{"{.}"}}</code>. Stack to boost (<code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{ru}{ru}"}}</code> or <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{ru}{ru}{ru}"}}</code>) or mix accents (<code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{fr}{ru}"}} text {{"{.}{.}"}}</code>).
-				</p>
+				<div class="pt-2 flex flex-col gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+					<p>
+						Auto-detected by default. Force with <code class="font-mono bg-gray-200 dark:bg-gray-700 px-1 rounded">{{"{fr}"}} bonjour {{"{.}"}}</code>. Stack a tag 2&ndash;3&times; to crank up the accent, or combine different languages to mix accents.
+					</p>
+					<div class="flex flex-wrap items-center gap-1.5">
+						<span class="text-gray-500 dark:text-gray-400">Heavy accent:</span>
+						<span class="inline-flex items-stretch border border-slate-400 dark:border-slate-600 rounded overflow-hidden">
+							<code class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5">{{"{fr}{fr}{fr}"}} oh mon dieu, pass me the croissant and the baguette please {{"{.}{.}{.}"}}</code>
+							<button type="button" class="copy-button px-1.5 py-0.5 border-l border-slate-400 dark:border-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 inline-flex items-center justify-center min-w-[26px]"
+								data-clipboard-text="{{"{fr}{fr}{fr}"}} oh mon dieu, pass me the croissant and the baguette please {{"{.}{.}{.}"}}" data-copied-label="&#10003;" aria-label="Copy heavy French accent example">{{ template "voices-copy-icon" }}</button>
+						</span>
+					</div>
+					<div class="flex flex-wrap items-center gap-1.5">
+						<span class="text-gray-500 dark:text-gray-400">Mixed accents:</span>
+						<span class="inline-flex items-stretch border border-slate-400 dark:border-slate-600 rounded overflow-hidden">
+							<code class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5">{{"{fr}{ru}"}} comrade, we eat croissant and drink vodka at the bistro {{"{.}{.}"}}</code>
+							<button type="button" class="copy-button px-1.5 py-0.5 border-l border-slate-400 dark:border-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 inline-flex items-center justify-center min-w-[26px]"
+								data-clipboard-text="{{"{fr}{ru}"}} comrade, we eat croissant and drink vodka at the bistro {{"{.}{.}"}}" data-copied-label="&#10003;" aria-label="Copy French-Russian mixed accent example">{{ template "voices-copy-icon" }}</button>
+						</span>
+						<span class="inline-flex items-stretch border border-slate-400 dark:border-slate-600 rounded overflow-hidden">
+							<code class="font-mono bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5">{{"{ja}{de}"}} my friend, this anime restaurant is very good today {{"{.}{.}"}}</code>
+							<button type="button" class="copy-button px-1.5 py-0.5 border-l border-slate-400 dark:border-slate-600 hover:bg-slate-200 dark:hover:bg-slate-700 inline-flex items-center justify-center min-w-[26px]"
+								data-clipboard-text="{{"{ja}{de}"}} my friend, this anime restaurant is very good today {{"{.}{.}"}}" data-copied-label="&#10003;" aria-label="Copy Japanese-German mixed accent example">{{ template "voices-copy-icon" }}</button>
+						</span>
+					</div>
+				</div>
 				<div class="pt-3">
 					<input type="search" name="q" autocomplete="off" placeholder="search languages"
 						class="{{template "input-class"}} px-3 py-1 text-sm w-64"
