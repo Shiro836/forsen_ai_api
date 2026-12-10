@@ -22,6 +22,12 @@
         </label>
     </div>
 
+    {{ if .AgenticMode }}
+    <p class="text-sm text-gray-600 dark:text-gray-300">
+        Characters act out a spoken dialogue from your prompt. Name characters, ask for <code class="font-mono font-semibold">2 random characters</code>, or just write a topic.
+    </p>
+    {{ end }}
+
     <!-- Stage: same visual language as the OBS overlay -->
     <div id="try_stage" class="flex-1 relative rounded-xl overflow-hidden"
         style="background: radial-gradient(120% 120% at 50% 0%, #1b2436 0%, #0d111c 60%, #090c14 100%); min-height: 20rem;">
@@ -52,7 +58,7 @@
     <!-- Input area -->
     <div class="flex gap-2 items-end">
         <textarea id="message_input" rows="3" autocomplete="off" autofocus
-            placeholder="Type a message…"
+            placeholder="{{ if .AgenticMode }}e.g. forsen and doc argue about who is the real god gamer{{ else }}Type a message…{{ end }}"
             class="flex-1 px-4 py-2 border-2 {{template "ui-border-clr"}} rounded resize-none min-h-24 max-h-64 overflow-y-auto text-lg {{template "input-class"}}"></textarea>
         {{ if .AgenticMode }}
         <button id="agentic_button" class="px-6 py-2 border-2 {{template "button-2"}} font-semibold">

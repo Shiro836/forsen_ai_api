@@ -1241,7 +1241,9 @@ func (api *API) agenticReward(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := api.createRewardAndUpsert(r.Context(), user, nil, "", db.TwitchRewardAgentic, ""); err != nil {
+	prompt := "Write a scene with characters to act out. Example: forsen and doc argue who is the god gamer. Characters: " + r.Host + "/voices/" + user.TwitchLogin
+
+	if err := api.createRewardAndUpsert(r.Context(), user, nil, "", db.TwitchRewardAgentic, prompt); err != nil {
 		submitTab(w, "error.html", &htmlErr{
 			ErrorCode:    http.StatusInternalServerError,
 			ErrorMessage: err.Error(),
@@ -1421,7 +1423,7 @@ func (api *API) agenticRewardChoose(r *http.Request) template.HTML {
 	}
 
 	return getHtml("reward_choose_special.html", &rewardChooseSpecialData{
-		Subtitle:        "Agent Baj",
+		Subtitle:        "Agent Baj (multi-character dialogue)",
 		CreatePostURL:   "/agentic/reward",
 		ExistingPostURL: "/agentic/reward_existing",
 	})
