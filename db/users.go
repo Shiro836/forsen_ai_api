@@ -16,6 +16,8 @@ const (
 	DefaultMaxSfxCount     = 10
 	DefaultSfxTotalLimit   = 20 // seconds; total SFX duration per universal TTS message (0 = unlimited)
 	DefaultMaxSingCount    = 2
+	DefaultAgenticMaxTurns = 8
+	MaxAllowedAgenticTurns = 20
 )
 
 type User struct {
@@ -103,8 +105,9 @@ type UserSettings struct {
 	TtsLimit       *int          `json:"tts_limit,omitempty"`       // Maximum TTS audio length in seconds (nil = not set, 0 = use default 80s)
 	MaxSfxCount    *int          `json:"max_sfx_count,omitempty"`   // Maximum number of SFX that can be used in a single TTS message (nil = not set, 0 = unlimited)
 	SfxTotalLimit  *int          `json:"sfx_total_limit,omitempty"` // Maximum cumulative SFX duration in seconds per universal TTS message (nil = not set, 0 = unlimited; default 20s)
-	MaxSingCount   *int          `json:"max_sing_count,omitempty"`  // Maximum number of sung spans per universal TTS message (nil = not set, 0 = unlimited; default 2)
-	Token          string        `json:"token,omitempty"`
+	MaxSingCount    *int          `json:"max_sing_count,omitempty"`   // Maximum number of sung spans per universal TTS message (nil = not set, 0 = unlimited; default 2)
+	AgenticMaxTurns *int          `json:"agentic_max_turns,omitempty"` // Maximum speaker turns in an Agent Baj dialogue (nil/0 = default 8)
+	Token           string        `json:"token,omitempty"`
 
 	IngestAllMessages bool `json:"ingest_all_messages,omitempty"` // When true, ingest all chat messages, not just reward redemptions
 	ChatCommands      bool `json:"chat_commands,omitempty"`
@@ -316,5 +319,19 @@ func (db *DB) GetUserSettings(ctx context.Context, userID uuid.UUID) (*UserSetti
 		settings.MaxSingCount = &defaultMaxSing
 	}
 
+	if settings.AgenticMaxTurns == nil {
+		defaultAgenticMax := DefaultAgenticMaxTurns
+		settings.AgenticMaxTurns = &defaultAgenticMax
+	}
+
 	return &settings, nil
+}
+
+// MaxAgenticTurns returns the configured Agent Baj turn cap, defaulting to
+// DefaultAgenticMaxTurns and clamped to MaxAllowedAgenticTurns.
+func (s *UserSettings) MaxAgenticTurns() int {
+	if s == nil || s.AgenticMaxTurns == nil || *s.AgenticMaxTurns <= 0 {
+		return DefaultAgenticMaxTurns
+	}
+	return min(*s.AgenticMaxTurns, MaxAllowedAgenticTurns)
 }

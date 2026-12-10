@@ -167,7 +167,20 @@
         if (stopBtn) stopBtn.disabled = false;
     }
 
+    function showError(msg) {
+        const el = document.getElementById("try_error");
+        if (!el) return;
+        if (!msg) {
+            el.textContent = "";
+            el.classList.add("hidden");
+            return;
+        }
+        el.textContent = msg;
+        el.classList.remove("hidden");
+    }
+
     function stopCurrentAction() {
+        showError("");
         if (player) {
             const active = player.activeMsgId();
             if (active) player.skip(active, true);
@@ -188,9 +201,12 @@
 
         if (!ws || ws.readyState !== WebSocket.OPEN) {
             console.error('WebSocket not connected');
+            showError('Not connected.');
             return;
         }
 
+        showError("");
+        setButtonsEnabled(false);
         ensurePlayer();
         const llmToggle = document.getElementById("llm_filter_toggle");
         const regexToggle = document.getElementById("regex_filter_toggle");
@@ -242,6 +258,7 @@
                 // plain error text from the server (handler failures)
                 if (dataStr && dataStr.startsWith('Error:')) {
                     console.error(dataStr);
+                    showError(dataStr);
                     setButtonsEnabled(true);
                 }
                 break;

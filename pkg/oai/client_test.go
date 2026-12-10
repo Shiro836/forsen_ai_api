@@ -1,0 +1,66 @@
+package oai
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"app/pkg/llm"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestAskGuided_UsesJSONSchemaAndDisablesThinking(t *testing.T) {
+	var captured map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal(body, &captured))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"next_speaker_name\":\"Forsen\"}"}}]}`))
+	}))
+	defer srv.Close()
+
+	client := New(&llm.Config{
+		URL:         srv.URL,
+		AccessToken: "test",
+		Model:       "qwen36-hauhau",
+		MaxTokens:   256,
+		Timeout:     5 * time.Second,
+	})
+
+	schema := json.RawMessage(`{"type":"object","properties":{"next_speaker_name":{"type":"string","enum":["Forsen","END"]}},"required":["next_speaker_name"],"additionalProperties":false}`)
+	msgs := []llm.Message{
+		{Role: "system", Content: []llm.MessageContent{{Type: "text", Text: "director"}}},
+		{Role: "user", Content: []llm.MessageContent{{Type: "text", Text: "pick next"}}},
+	}
+
+	got, err := client.AskGuided(context.Background(), msgs, schema, 0.0)
+	require.NoError(t, err)
+	assert.Equal(t, `{"next_speaker_name":"Forsen"}`, got)
+
+	// Must keep the original 2 messages (no trailing second system message).
+	sentMsgs, ok := captured["messages"].([]any)
+	require.True(t, ok)
+	assert.Len(t, sentMsgs, 2)
+
+	rf, ok := captured["response_format"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "json_schema", rf["type"])
+	js, ok := rf["json_schema"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, true, js["strict"])
+
+	thinking, ok := captured["thinking"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "disabled", thinking["type"])
+
+	kwargs, ok := captured["chat_template_kwargs"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, false, kwargs["enable_thinking"])
+}

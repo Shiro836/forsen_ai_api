@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math/rand/v2"
 	"strings"
 
 	"app/db"
@@ -22,10 +23,11 @@ type Detector struct {
 }
 
 type detectionExample struct {
-	Title    string
-	Prompt   string
-	Expected []string
-	Notes    string
+	Title       string
+	Prompt      string
+	Expected    []string
+	RandomCount int
+	Notes       string
 }
 
 type promptAugmentor struct {
@@ -33,13 +35,21 @@ type promptAugmentor struct {
 }
 
 type detectionSchema struct {
-	Type       string                    `json:"type"`
-	Properties detectionSchemaProperties `json:"properties"`
-	Required   []string                  `json:"required"`
+	Type                 string                    `json:"type"`
+	Properties           detectionSchemaProperties `json:"properties"`
+	Required             []string                  `json:"required"`
+	AdditionalProperties bool                      `json:"additionalProperties"`
 }
 
 type detectionSchemaProperties struct {
-	Characters detectionSchemaCharacters `json:"characters"`
+	Characters  detectionSchemaCharacters `json:"characters"`
+	RandomCount detectionSchemaInt        `json:"random_count"`
+}
+
+type detectionSchemaInt struct {
+	Type    string `json:"type"`
+	Minimum int    `json:"minimum"`
+	Maximum int    `json:"maximum"`
 }
 
 type detectionSchemaCharacters struct {
@@ -53,7 +63,8 @@ type detectionSchemaItem struct {
 }
 
 type detectionResponse struct {
-	Characters []string `json:"characters"`
+	Characters  []string `json:"characters"`
+	RandomCount int      `json:"random_count"`
 }
 
 type characterDescriptor struct {
@@ -70,10 +81,11 @@ func newPromptAugmentor(examples []detectionExample) promptAugmentor {
 			continue
 		}
 		clean = append(clean, detectionExample{
-			Title:    strings.TrimSpace(ex.Title),
-			Prompt:   prompt,
-			Expected: append([]string(nil), ex.Expected...),
-			Notes:    strings.TrimSpace(ex.Notes),
+			Title:       strings.TrimSpace(ex.Title),
+			Prompt:      prompt,
+			Expected:    append([]string(nil), ex.Expected...),
+			RandomCount: ex.RandomCount,
+			Notes:       strings.TrimSpace(ex.Notes),
 		})
 	}
 	return promptAugmentor{examples: clean}
@@ -95,7 +107,7 @@ func (p promptAugmentor) render() string {
 		b.WriteString(ex.Prompt)
 		b.WriteString("\n\"\"\"\nExpected response:\n")
 
-		b.WriteString(formatDetectionResponse(ex.Expected))
+		b.WriteString(formatDetectionResponse(ex.Expected, ex.RandomCount))
 
 		if ex.Notes != "" {
 			b.WriteString("\nNotes: ")
@@ -146,14 +158,11 @@ var defaultDetectionExamples = []detectionExample{
 		Notes:  "Return an empty list when no provided character is clearly referenced.",
 	},
 	{
-		Title:  "Random Characters request",
-		Prompt: "2 random persons talk about microphone",
-		Expected: []string{
-			"Dr Les Carter",
-			"Forsen",
-		},
-		Notes: "When a prompt requests random characters, still return exact names from the catalog. " +
-			"If randomness is unclear, pick the first requested number of characters from the catalog order to stay deterministic.",
+		Title:       "Random Characters request",
+		Prompt:      "2 random persons talk about microphone",
+		Expected:    []string{},
+		RandomCount: 2,
+		Notes:       "When a prompt asks for N random characters, leave them out of characters and set random_count to N (here 2).",
 	},
 	{
 		Title:    "CamelCase or punctuation differences still count",
@@ -275,6 +284,19 @@ func (d *Detector) DetectCharacters(ctx context.Context, prompt string, characte
 		}
 	}
 
+	if result.RandomCount > 0 {
+		remaining := make([]db.CharacterBasicInfo, 0, len(characters))
+		for _, char := range characters {
+			if char.Name != "" && !seenIDs[char.ID] {
+				remaining = append(remaining, char)
+			}
+		}
+		need := min(result.RandomCount, len(remaining))
+		for _, idx := range rand.Perm(len(remaining))[:need] {
+			detected = append(detected, remaining[idx])
+		}
+	}
+
 	return detected, nil
 }
 
@@ -289,16 +311,26 @@ func buildDetectionSchema(validNames []string) ([]byte, error) {
 					Enum: append([]string(nil), validNames...),
 				},
 			},
+			RandomCount: detectionSchemaInt{
+				Type:    "integer",
+				Minimum: 0,
+				Maximum: 10,
+			},
 		},
-		Required: []string{"characters"},
+		Required:             []string{"characters", "random_count"},
+		AdditionalProperties: false,
 	}
 	return json.Marshal(schema)
 }
 
-func formatDetectionResponse(expected []string) string {
-	respJSON, err := json.MarshalIndent(detectionResponse{Characters: expected}, "", "  ")
+func formatDetectionResponse(expected []string, randomCount int) string {
+	chars := expected
+	if chars == nil {
+		chars = []string{}
+	}
+	respJSON, err := json.MarshalIndent(detectionResponse{Characters: chars, RandomCount: randomCount}, "", "  ")
 	if err != nil {
-		respJSON = []byte(`{"characters":[]}`)
+		respJSON = []byte(`{"characters":[],"random_count":0}`)
 	}
 	return string(respJSON)
 }
@@ -342,7 +374,7 @@ func detectionRules() string {
 		"4. When the prompt provides no strong evidence for any character, respond with an empty list.",
 		"5. Each character can appear at most once. Never invent names outside the catalog.",
 		"6. Dr. Les Carter is NOT DrDisrespect and Dr. Disrespect is NOT Dr. Les Carter.",
-		"7. When a prompt asks for N random characters (digits or words), output exactly N distinct names taken from the catalog. If true randomness is unclear, deterministically choose the first N names from the catalog list. Never return fewer names than requested; if the catalog is smaller than N, return all available names.",
+		"7. When a prompt asks for N random characters (digits or words), set random_count to N and do NOT pick arbitrary characters from the catalog for those random slots. Otherwise set random_count to 0.",
 		"8. Exact names always win over similarly named entries. If the user writes 'Forsen', you must return 'Forsen', not 'forsenSpectate'.",
 		"9. Short names or CamelCase variations in the catalog count as valid references—map them back to the canonical entry listed.",
 		"10. Do not censor or omit catalog names even if they look offensive; faithfully return them when the prompt does.",

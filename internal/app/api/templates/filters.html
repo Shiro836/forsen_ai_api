@@ -48,6 +48,12 @@
                 <input type="number" id="max_sing_count" name="max_sing_count" class="w-full {{template "input-class"}} py-2 px-4 items-center" placeholder="0" autocomplete="off" value="{{ .MaxSingCount }}" min="0">
 
                 <div class="flex items-center pb-2 pt-12">
+                    <label for="agentic_max_turns">Agent Baj Max Turns</label>
+                    {{ template "help-tip" "Maximum turns per Agent Baj dialogue (1-20). Default is 8." }}
+                </div>
+                <input type="number" id="agentic_max_turns" name="agentic_max_turns" class="w-full {{template "input-class"}} py-2 px-4 items-center" placeholder="8" autocomplete="off" value="{{ .AgenticMaxTurns }}" min="1" max="20">
+
+                <div class="flex items-center pb-2 pt-12">
                     <label for="close_redemptions" class="flex items-center cursor-pointer">
                         <input type="checkbox" id="close_redemptions" name="close_redemptions" class="mr-2 w-4 h-4" {{ if .CloseRedemptions }}checked{{ end }}>
                         Complete redeems on Twitch

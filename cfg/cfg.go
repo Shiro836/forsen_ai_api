@@ -40,9 +40,8 @@ type Config struct {
 	// of injecting an ImageLLM-written description into the message text.
 	NativeImages bool       `yaml:"native_images"`
 	OAI          llm.Config `yaml:"oai"`
-	// FilterLLM serves pkg/llmfilter. It is separate from OAI so the filter can
-	// run on the local character model while clanker and the agentic
-	// detector/planner stay on the API.
+	// FilterLLM serves pkg/llmfilter and the agentic detector/planner on the
+	// local model while clanker stays on OAI.
 	FilterLLM llm.Config `yaml:"filter_llm"`
 	// OAICandidate is read only by the llmfilter integration tests. No running
 	// service uses it.

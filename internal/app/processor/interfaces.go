@@ -46,6 +46,13 @@ type CharacterLLM interface {
 	DialogueReply(ctx context.Context, card *db.Card, scenario string, history ...string) (string, error)
 }
 
+// DialogueLLM generates turns in an Agent Baj scene (and falls back to a
+// standard single-character reply when only one character is detected).
+type DialogueLLM interface {
+	CharacterReply(ctx context.Context, card *db.Card, requester, message string, images []llm.Attachment) (string, error)
+	DialogueScene(ctx context.Context, card *db.Card, in llm.DialogueInput) (string, error)
+}
+
 type TTSClient interface {
 	TTS(ctx context.Context, text string, refAudio []byte) ([]byte, []whisperx.Timiing, error)
 }

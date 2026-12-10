@@ -4,35 +4,38 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"slices"
 	"strings"
 
 	"app/db"
 	"app/internal/app/conns"
+	"app/internal/app/monitoring"
 	"app/pkg/agentic"
 	"app/pkg/archive"
 	"app/pkg/llm"
 	"app/pkg/textfilter"
 
-	"github.com/prometheus/client_golang/prometheus"
-
-	"app/internal/app/monitoring"
-
 	"github.com/google/uuid"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
-const MaxAgenticTurns = 20
+type agenticStore interface {
+	GetAvailableCharactersBasicInfo(ctx context.Context, userID uuid.UUID) ([]db.CharacterBasicInfo, error)
+	GetCharCardByID(ctx context.Context, userID uuid.UUID, cardID uuid.UUID) (*db.Card, error)
+	UpdateMessageData(ctx context.Context, msgID uuid.UUID, data *db.MessageData) error
+}
 
 type AgenticHandler struct {
 	logger   *slog.Logger
-	db       *db.DB
+	db       agenticStore
 	detector *agentic.Detector
 	planner  *agentic.Planner
-	llmModel CharacterLLM
+	llmModel DialogueLLM
 	service  *Service
 }
 
-func NewAgenticHandler(logger *slog.Logger, db *db.DB, detector *agentic.Detector, planner *agentic.Planner, llmModel CharacterLLM, service *Service) *AgenticHandler {
+func NewAgenticHandler(logger *slog.Logger, db agenticStore, detector *agentic.Detector, planner *agentic.Planner, llmModel DialogueLLM, service *Service) *AgenticHandler {
 	return &AgenticHandler{
 		logger:   logger,
 		db:       db,
@@ -44,147 +47,248 @@ func NewAgenticHandler(logger *slog.Logger, db *db.DB, detector *agentic.Detecto
 }
 
 func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eventWriter conns.EventWriter) error {
-	logger := h.logger.With("handler", "Agentic", "requester", input.Requester, "user", input.Broadcaster.TwitchLogin)
+	var broadcasterID uuid.UUID
+	var broadcasterLogin string
+	if input.Broadcaster != nil {
+		broadcasterID = input.Broadcaster.ID
+		broadcasterLogin = input.Broadcaster.TwitchLogin
+	}
+	logger := h.logger.With("handler", "Agentic", "requester", input.Requester, "user", broadcasterLogin)
 
 	timer := prometheus.NewTimer(monitoring.AppMetrics.AgenticQueryTime)
 	defer timer.ObserveDuration()
-
-	allChars, err := h.db.GetAllCharacterBasicInfo(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to get all characters: %w", err)
-	}
-	allChars = slices.DeleteFunc(allChars, func(c db.CharacterBasicInfo) bool { return input.UserSettings.CardDisabled(c.ID) })
-
-	detectedChars, err := h.detector.DetectCharacters(archive.WithLLMKind(ctx, "detect"), input.Message, allChars)
-	if err != nil {
-		logger.Error("failed to detect characters", "err", err)
-		return fmt.Errorf("agentic flow failed: %w", err)
-	}
-
-	if len(detectedChars) == 0 {
-		logger.Info("no characters detected in prompt")
-		return nil
-	}
-
-	nameToID := make(map[string]uuid.UUID)
-	charNames := make([]string, 0, len(detectedChars))
-	charCards := make(map[uuid.UUID]*db.Card)
-
-	for _, c := range detectedChars {
-		nameToID[strings.ToLower(c.Name)] = c.ID
-		charNames = append(charNames, c.Name)
-
-		card, err := h.db.GetCharCardByID(ctx, uuid.Nil, c.ID)
-		if err != nil {
-			logger.Error("failed to prefetch character card", "id", c.ID, "name", c.Name, "err", err)
-			continue
-		}
-		charCards[c.ID] = card
-	}
-
-	charCardsSlice := make([]*db.Card, 0, len(charCards))
-	for _, card := range charCards {
-		charCardsSlice = append(charCardsSlice, card)
-	}
-
-	firstSpeakerName, err := h.planner.SelectFirstSpeaker(archive.WithLLMKind(ctx, "plan"), input.Message, charCardsSlice)
-	if err != nil {
-		logger.Error("failed to select first speaker", "err", err)
-		return fmt.Errorf("failed to select first speaker: %w", err)
-	}
-
-	firstSpeakerID, ok := nameToID[strings.ToLower(firstSpeakerName)]
-	if !ok {
-		return fmt.Errorf("no characters available for fallback")
-	}
-
-	history := []llm.Message{}
 
 	msgUUID, err := uuid.Parse(input.MsgID)
 	if err != nil {
 		msgUUID = uuid.Nil
 	}
 
-	firstCard, ok := charCards[firstSpeakerID]
-	if !ok {
-		return fmt.Errorf("character card not found for %s", firstSpeakerName)
-	}
-
-	firstResponse, err := h.llmModel.DialogueReply(ctx, firstCard, input.Message)
+	allChars, err := h.db.GetAvailableCharactersBasicInfo(ctx, broadcasterID)
 	if err != nil {
-		logger.Error("failed to generate first dialogue response", "err", err)
-		return fmt.Errorf("failed to generate first dialogue response: %w", err)
+		return fmt.Errorf("failed to get available characters: %w", err)
+	}
+	allChars = slices.DeleteFunc(allChars, func(c db.CharacterBasicInfo) bool { return input.UserSettings.CardDisabled(c.ID) })
+	if len(allChars) == 0 {
+		return fmt.Errorf("no characters available")
 	}
 
-	firstMsg := stripLeadingSpeakerPrefix(firstCard.Name, firstResponse)
-	appendHistoryTurn(&history, firstCard.Name, firstMsg)
-	archive.RecordTurn(ctx, archive.AgenticTurn{CardID: firstCard.ID.String(), Speaker: firstCard.Name, Text: firstMsg})
-
-	skipLLMFilter := input.SkipLLMFilterFully || input.UserSettings.DisableLLMFilter
-
-	curText, err := h.filterTurn(ctx, input.UserSettings, input.Message, firstMsg, skipLLMFilter)
+	detectedChars, err := h.detector.DetectCharacters(archive.WithLLMKind(ctx, "detect"), input.Message, allChars)
 	if err != nil {
-		return fmt.Errorf("failed to filter first turn: %w", err)
+		logger.Error("failed to detect characters", "err", err)
+		return fmt.Errorf("agentic flow failed: %w", err)
 	}
-	curCard := firstCard
-	var prevDone <-chan struct{}
+	if input.State.IsSkipped(msgUUID) {
+		return nil
+	}
 
-	for turn := 0; turn < MaxAgenticTurns; turn++ {
+	if len(detectedChars) == 0 {
+		detectedChars = pickRandomCharacters(allChars, 2)
+		names := make([]string, len(detectedChars))
+		for i, c := range detectedChars {
+			names[i] = c.Name
+		}
+		logger.Info("no characters detected in prompt, picked random cast", "cast", names)
+	}
+
+	nameToID := make(map[string]uuid.UUID, len(detectedChars))
+	charNames := make([]string, 0, len(detectedChars))
+	charCards := make(map[uuid.UUID]*db.Card, len(detectedChars))
+	charCardsSlice := make([]*db.Card, 0, len(detectedChars))
+
+	for _, c := range detectedChars {
+		card, err := h.db.GetCharCardByID(ctx, broadcasterID, c.ID)
+		if err != nil {
+			logger.Error("failed to prefetch character card", "id", c.ID, "name", c.Name, "err", err)
+			continue
+		}
+		nameToID[normalizeSpeakerKey(c.Name)] = c.ID
+		charNames = append(charNames, c.Name)
+		charCards[c.ID] = card
+		charCardsSlice = append(charCardsSlice, card)
+	}
+	if len(charCardsSlice) == 0 {
+		return fmt.Errorf("no character cards could be loaded")
+	}
+
+	maxTurns := input.UserSettings.MaxAgenticTurns()
+
+	var beats []agentic.SceneBeat
+	if len(charCardsSlice) == 1 {
+		beats = []agentic.SceneBeat{{Speaker: charCardsSlice[0].Name}}
+	} else {
+		beats, err = h.planner.PlanScene(archive.WithLLMKind(ctx, "plan"), input.Message, charCardsSlice, maxTurns)
+		if err != nil {
+			logger.Error("failed to plan agentic scene", "err", err)
+			return fmt.Errorf("failed to plan agentic scene: %w", err)
+		}
 		if input.State.IsSkipped(msgUUID) {
 			return nil
 		}
+	}
 
-		var gate chan struct{}
-		if prevDone == nil {
-			eventWriter(characterImageEvent(curCard.ID))
-		} else {
-			// the portrait must not switch while the previous turn still plays
-			gate = make(chan struct{})
-			go func(prev <-chan struct{}, cardID uuid.UUID) {
-				defer close(gate)
-				select {
-				case <-prev:
-					eventWriter(characterImageEvent(cardID))
-				case <-ctx.Done():
-				}
-			}(prevDone, curCard.ID)
+	skipLLMFilter := input.SkipLLMFilterFully || input.UserSettings.DisableLLMFilter
+	history := make([]llm.DialogueTurn, 0, len(beats))
+
+	firstFiltered, firstCard, err := h.generateBeatTurn(ctx, input, beats[0], len(beats) == 1, len(charCardsSlice) == 1, charNames, charCards, nameToID, &history, skipLLMFilter, broadcasterID, msgUUID)
+	if err != nil {
+		logger.Error("failed to generate first dialogue turn", "err", err)
+		return fmt.Errorf("failed to generate first dialogue turn: %w", err)
+	}
+	if firstCard == nil || input.State.IsSkipped(msgUUID) {
+		return nil
+	}
+
+	stageActive := false
+	defer func() {
+		if stageActive && !input.State.IsSkipped(msgUUID) {
+			eventWriter(cleanEvent())
+			eventWriter(&conns.DataEvent{
+				EventType: conns.EventTypeImage,
+				EventData: []byte(" "),
+			})
+		}
+	}()
+
+	stageActive = true
+	eventWriter(characterImageEvent(firstCard.ID))
+
+	curDone, err := h.service.playTTSStreaming(ctx, logger, eventWriter, input.AudioWriter, firstFiltered, msgUUID, firstCard.Data.VoiceReference, input.State, input.UserSettings, nil)
+	if err != nil {
+		logger.Error("failed to play TTS", "err", err)
+		return nil
+	}
+
+	// Pipeline at most one turn ahead: while curDone plays, generate and start
+	// gated synthesis for beats[i], then wait for curDone before moving on.
+	for i := 1; i < len(beats); i++ {
+		if input.State.IsSkipped(msgUUID) || ctx.Err() != nil {
+			break
 		}
 
-		done, err := h.service.playTTSStreaming(ctx, logger, eventWriter, input.AudioWriter, curText, msgUUID, curCard.Data.VoiceReference, input.State, input.UserSettings, gate)
+		nextText, nextCard, err := h.generateBeatTurn(ctx, input, beats[i], i == len(beats)-1, false, charNames, charCards, nameToID, &history, skipLLMFilter, broadcasterID, msgUUID)
 		if err != nil {
-			logger.Error("failed to play TTS", "err", err)
-			if prevDone != nil {
-				select {
-				case <-prevDone:
-				case <-ctx.Done():
-				}
-			}
-			return nil
+			logger.Error("failed to prepare next agentic turn", "turn", i, "err", err)
+			break
+		}
+		if nextCard == nil || input.State.IsSkipped(msgUUID) || ctx.Err() != nil {
+			break
 		}
 
-		// next turn's LLM call and gated synthesis run while this turn plays
-		curText, curCard = "", nil
-		if turn+1 < MaxAgenticTurns {
-			nextText, nextCard, err := h.prepareNextAgenticTurnText(ctx, input.Message, &history, charNames, charCards, nameToID, input.UserSettings, skipLLMFilter)
-			if err != nil {
-				logger.Error("failed to prepare next agentic turn", "err", err)
-			} else {
-				curText, curCard = nextText, nextCard
-			}
-		}
-
-		if curCard == nil {
+		gate := make(chan struct{})
+		go func(prev <-chan struct{}, cardID uuid.UUID) {
+			defer close(gate)
 			select {
-			case <-done:
+			case <-prev:
+				if !input.State.IsSkipped(msgUUID) && ctx.Err() == nil {
+					eventWriter(characterImageEvent(cardID))
+				}
 			case <-ctx.Done():
 			}
-			return nil
+		}(curDone, nextCard.ID)
+
+		nextDone, err := h.service.playTTSStreaming(ctx, logger, eventWriter, input.AudioWriter, nextText, msgUUID, nextCard.Data.VoiceReference, input.State, input.UserSettings, gate)
+		if err != nil {
+			logger.Error("failed to play TTS", "turn", i, "err", err)
+			break
 		}
 
-		prevDone = done
+		select {
+		case <-curDone:
+		case <-ctx.Done():
+			return nil
+		}
+		curDone = nextDone
+	}
+
+	select {
+	case <-curDone:
+	case <-ctx.Done():
 	}
 
 	return nil
+}
+
+func (h *AgenticHandler) generateBeatTurn(
+	ctx context.Context,
+	input InteractionInput,
+	beat agentic.SceneBeat,
+	isFinalTurn bool,
+	singleChar bool,
+	charNames []string,
+	charCards map[uuid.UUID]*db.Card,
+	nameToID map[string]uuid.UUID,
+	history *[]llm.DialogueTurn,
+	skipLLMFilter bool,
+	broadcasterID uuid.UUID,
+	msgUUID uuid.UUID,
+) (string, *db.Card, error) {
+	speakerID, ok := nameToID[normalizeSpeakerKey(beat.Speaker)]
+	if !ok {
+		return "", nil, fmt.Errorf("planner returned unknown speaker: %s", beat.Speaker)
+	}
+	card, ok := charCards[speakerID]
+	if !ok {
+		return "", nil, fmt.Errorf("character card not found for speaker %s", beat.Speaker)
+	}
+
+	var response string
+	var err error
+	if singleChar {
+		response, err = h.llmModel.CharacterReply(ctx, card, input.Requester, input.Message, nil)
+	} else {
+		response, err = h.llmModel.DialogueScene(ctx, card, llm.DialogueInput{
+			Scenario:    input.Message,
+			Cast:        charNames,
+			BeatGoal:    beat.Goal,
+			History:     *history,
+			IsFinalTurn: isFinalTurn,
+		})
+	}
+	if err != nil {
+		return "", nil, fmt.Errorf("failed to generate response: %w", err)
+	}
+	if input.State.IsSkipped(msgUUID) {
+		return "", nil, nil
+	}
+
+	cleanResponse := cleanDialogueResponse(card.Name, response)
+	*history = append(*history, llm.DialogueTurn{Speaker: card.Name, Text: cleanResponse})
+	archive.RecordTurn(ctx, archive.AgenticTurn{CardID: card.ID.String(), Speaker: card.Name, Text: cleanResponse})
+	h.publishTranscript(ctx, broadcasterID, msgUUID, *history)
+
+	filtered, err := h.filterTurn(ctx, input.UserSettings, input.Message, cleanResponse, skipLLMFilter)
+	if err != nil {
+		return "", nil, fmt.Errorf("failed to filter turn: %w", err)
+	}
+	return filtered, card, nil
+}
+
+func (h *AgenticHandler) publishTranscript(ctx context.Context, broadcasterID, msgUUID uuid.UUID, history []llm.DialogueTurn) {
+	if h.db == nil || msgUUID == uuid.Nil || broadcasterID == uuid.Nil || h.service == nil || h.service.connManager == nil {
+		return
+	}
+	var b strings.Builder
+	for i, tr := range history {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		fmt.Fprintf(&b, "%s: %s", strings.TrimSpace(tr.Speaker), tr.Text)
+	}
+	_ = h.db.UpdateMessageData(ctx, msgUUID, &db.MessageData{AIResponse: b.String()})
+	h.service.connManager.NotifyControlPanel(broadcasterID)
+}
+
+func pickRandomCharacters(chars []db.CharacterBasicInfo, count int) []db.CharacterBasicInfo {
+	n := min(count, len(chars))
+	if n <= 0 {
+		return nil
+	}
+	perm := rand.Perm(len(chars))
+	out := make([]db.CharacterBasicInfo, n)
+	for i := 0; i < n; i++ {
+		out[i] = chars[perm[i]]
+	}
+	return out
 }
 
 func characterImageEvent(cardID uuid.UUID) *conns.DataEvent {
@@ -194,51 +298,8 @@ func characterImageEvent(cardID uuid.UUID) *conns.DataEvent {
 	}
 }
 
-// prepareNextAgenticTurnText picks the next speaker and generates their
-// filtered line; ("", nil, nil) means the planner ended the dialogue.
-func (h *AgenticHandler) prepareNextAgenticTurnText(
-	ctx context.Context,
-	scenario string,
-	history *[]llm.Message,
-	charNames []string,
-	charCards map[uuid.UUID]*db.Card,
-	nameToID map[string]uuid.UUID,
-	userSettings *db.UserSettings,
-	skipLLMFilter bool,
-) (string, *db.Card, error) {
-	nextSpeakerName, err := h.planner.SelectNextSpeaker(archive.WithLLMKind(ctx, "plan"), scenario, *history, charNames)
-	if err != nil {
-		return "", nil, fmt.Errorf("failed to select next speaker: %w", err)
-	}
-
-	if nextSpeakerName == "END" {
-		return "", nil, nil
-	}
-
-	nextSpeakerID, ok := nameToID[strings.ToLower(nextSpeakerName)]
-	if !ok {
-		return "", nil, fmt.Errorf("planner returned unknown next speaker: %s", nextSpeakerName)
-	}
-
-	nextCard, ok := charCards[nextSpeakerID]
-	if !ok {
-		return "", nil, fmt.Errorf("character card not found for speaker %s", nextSpeakerName)
-	}
-
-	response, err := h.llmModel.DialogueReply(ctx, nextCard, scenario, collectHistoryTurns(*history)...)
-	if err != nil {
-		return "", nil, fmt.Errorf("failed to generate response: %w", err)
-	}
-
-	cleanResponse := stripLeadingSpeakerPrefix(nextCard.Name, response)
-	appendHistoryTurn(history, nextCard.Name, cleanResponse)
-	archive.RecordTurn(ctx, archive.AgenticTurn{CardID: nextCard.ID.String(), Speaker: nextCard.Name, Text: cleanResponse})
-
-	filtered, err := h.filterTurn(ctx, userSettings, scenario, cleanResponse, skipLLMFilter)
-	if err != nil {
-		return "", nil, fmt.Errorf("failed to filter turn: %w", err)
-	}
-	return filtered, nextCard, nil
+func normalizeSpeakerKey(name string) string {
+	return strings.ToLower(strings.TrimSpace(name))
 }
 
 // filterTurn censors one character line for speech. A turn is model output
@@ -250,36 +311,6 @@ func (h *AgenticHandler) filterTurn(ctx context.Context, userSettings *db.UserSe
 	}
 	recordFilter(ctx, run, nil)
 	return textfilter.Censor(text, run.Spans(), "(filtered)"), nil
-}
-
-func appendHistoryTurn(history *[]llm.Message, speakerName, text string) {
-	if history == nil {
-		return
-	}
-
-	*history = append(*history, llm.Message{
-		Role: "user",
-		Content: []llm.MessageContent{
-			{
-				Type: "text",
-				Text: fmt.Sprintf("%s: %s", speakerName, text),
-			},
-		},
-	})
-}
-
-func collectHistoryTurns(history []llm.Message) []string {
-	var turns []string
-
-	for _, msg := range history {
-		for _, content := range msg.Content {
-			if content.Type == "text" {
-				turns = append(turns, content.Text)
-			}
-		}
-	}
-
-	return turns
 }
 
 func stripCI(prefix, msg string) string {
@@ -309,4 +340,24 @@ func stripLeadingSpeakerPrefix(speaker, msg string) string {
 	msg = stripCI(speaker+" :", msg)
 
 	return strings.TrimSpace(msg)
+}
+
+func stripOuterQuotes(msg string) string {
+	s := strings.TrimSpace(msg)
+	if len(s) >= 2 && s[0] == '"' && s[len(s)-1] == '"' && !strings.Contains(s[1:len(s)-1], `"`) {
+		return strings.TrimSpace(s[1 : len(s)-1])
+	}
+	if strings.HasPrefix(s, "“") && strings.HasSuffix(s, "”") {
+		inner := strings.TrimSuffix(strings.TrimPrefix(s, "“"), "”")
+		if !strings.ContainsAny(inner, "“”") {
+			return strings.TrimSpace(inner)
+		}
+	}
+	return s
+}
+
+func cleanDialogueResponse(speaker, msg string) string {
+	msg = stripLeadingSpeakerPrefix(speaker, msg)
+	msg = stripOuterQuotes(msg)
+	return stripLeadingSpeakerPrefix(speaker, msg)
 }

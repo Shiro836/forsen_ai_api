@@ -75,7 +75,8 @@ func main() {
 	imageLlm := llm.New(httpClient, &cfg.ImageLLM)
 
 	rpLLM := llm.New(httpClient, &cfg.LLM2)
-	var characterLlm processor.CharacterLLM = llm.ChatClient{Client: rpLLM}
+	chatLlm := llm.ChatClient{Client: rpLLM}
+	var characterLlm processor.CharacterLLM = chatLlm
 	var searcher charassist.Searcher
 	if cfg.Clanker.LangSearchAPIKey != "" {
 		searcher = websearch.New(cfg.Clanker.LangSearchAPIKey, nil)
@@ -83,14 +84,11 @@ func main() {
 		logger.Warn("clanker.langsearch_api_key is not configured; character assistant web search disabled")
 	}
 	charAssist := charassist.New(rpLLM, searcher)
-	if cfg.OAI.Timeout <= 0 {
-		log.Fatal("oai.timeout is not configured")
-	}
 	if cfg.FilterLLM.URL == "" || cfg.FilterLLM.Timeout <= 0 {
 		log.Fatal("filter_llm url/timeout is not configured")
 	}
-	oaiClient := oai.New(&cfg.OAI)
-	textFilter := llmfilter.New(oai.New(&cfg.FilterLLM))
+	filterLLMClient := oai.New(&cfg.FilterLLM)
+	textFilter := llmfilter.New(filterLLMClient)
 	ffmpegClient := ffmpeg.New(&cfg.Ffmpeg)
 	chatTTSEngine := ai.NewStyleTTSClient(httpClient, &cfg.StyleTTS)
 	indexClient := ai.NewIndexTTSClient(httpClient, &cfg.IndexTTS)
@@ -147,9 +145,9 @@ func main() {
 	universalHandler := processor.NewUniversalHandler(logger.WithGroup("universal_handler"), db, procService)
 	universalAIHandler := processor.NewUniversalAIHandler(logger.WithGroup("universal_ai_handler"), db, procService, aiHandler)
 
-	agenticDetector := agentic.NewDetector(oaiClient)
-	agenticPlanner := agentic.NewPlanner(oaiClient)
-	agenticHandler := processor.NewAgenticHandler(logger.WithGroup("agentic_handler"), db, agenticDetector, agenticPlanner, characterLlm, procService)
+	agenticDetector := agentic.NewDetector(filterLLMClient)
+	agenticPlanner := agentic.NewPlanner(filterLLMClient)
+	agenticHandler := processor.NewAgenticHandler(logger.WithGroup("agentic_handler"), db, agenticDetector, agenticPlanner, chatLlm, procService)
 	chatTTSHandler := processor.NewChatTTSHandler(logger.WithGroup("chat_tts_handler"), db, procService)
 
 	twitchClient := twitch.New(httpClient, &cfg.Twitch)

@@ -771,20 +771,37 @@ func (db *DB) GetPublicShortNamedCards(ctx context.Context) ([]PublicShortName, 
 	return out, nil
 }
 
-// GetAllCharacterBasicInfo returns basic info for all public characters for detection
+// GetAllCharacterBasicInfo returns basic info for all public characters for detection.
 func (db *DB) GetAllCharacterBasicInfo(ctx context.Context) ([]CharacterBasicInfo, error) {
-	rows, err := db.Query(ctx, `
-        select
-			id,
-			name,
-			coalesce(short_char_name, ''),
-			coalesce(description, '')
-        from char_cards
-        where public = true
-        order by name asc
-    `)
+	return db.GetAvailableCharactersBasicInfo(ctx, uuid.Nil)
+}
+
+// GetAvailableCharactersBasicInfo returns basic info for all public characters
+// plus any private characters owned by userID (when non-nil).
+func (db *DB) GetAvailableCharactersBasicInfo(ctx context.Context, userID uuid.UUID) ([]CharacterBasicInfo, error) {
+	q := sq.StatementBuilder.PlaceholderFormat(sq.Dollar).
+		Select(
+			"id",
+			"name",
+			"coalesce(short_char_name, '')",
+			"coalesce(description, '')",
+		).
+		From("char_cards").
+		OrderBy("name asc")
+	if userID != uuid.Nil {
+		q = q.Where(sq.Or{sq.Eq{"public": true}, sq.Eq{"owner_user_id": userID}})
+	} else {
+		q = q.Where(sq.Eq{"public": true})
+	}
+
+	sqlStr, args, err := q.ToSql()
 	if err != nil {
-		return nil, fmt.Errorf("get all character basic info: %w", err)
+		return nil, fmt.Errorf("build available character basic info query: %w", err)
+	}
+
+	rows, err := db.Query(ctx, sqlStr, args...)
+	if err != nil {
+		return nil, fmt.Errorf("get available character basic info: %w", err)
 	}
 	defer rows.Close()
 

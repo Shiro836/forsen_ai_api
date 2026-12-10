@@ -1742,6 +1742,11 @@ func (api *API) serveTryWS(w http.ResponseWriter, r *http.Request, card *db.Card
 				EventType: conns.EventTypeText,
 				EventData: []byte("Error: " + err.Error()),
 			})
+		} else {
+			eventWriter(&conns.DataEvent{
+				EventType: conns.EventTypeClean,
+				EventData: []byte(" "),
+			})
 		}
 
 		state.SetCurrent(uuid.Nil)

@@ -71,22 +71,14 @@ func TestAgenticTurns_DBIntegration(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, cardB)
 
-	// This mirrors the agentic flow’s history building:
-	// - `appendHistoryTurn` writes "Name: text" into `llm.Message{Role:"user"}`
-	// - `collectHistoryTurns` returns the string turns used by `dialoguePrompt(...)`
-	history := []llm.Message{}
-	appendHistoryTurn(&history, cardA.Name, "hello")
-	appendHistoryTurn(&history, cardB.Name, "hello back")
+	history := []llm.DialogueTurn{
+		{Speaker: cardA.Name, Text: "hello"},
+		{Speaker: cardB.Name, Text: "hello back"},
+	}
 
-	turns := collectHistoryTurns(history)
-	require.Len(t, turns, 2)
-	require.True(t, strings.HasPrefix(turns[0], cardA.Name+": "), "unexpected turn[0]=%q", turns[0])
-	require.True(t, strings.HasPrefix(turns[1], cardB.Name+": "), "unexpected turn[1]=%q", turns[1])
-
-	// Print turns to console (run with -v to always see output). Avoid t.Log (it prefixes file:line).
-	for i, turn := range turns {
-		_ = i
-		fmt.Println(turn)
+	require.Len(t, history, 2)
+	for _, turn := range history {
+		fmt.Printf("%s: %s\n", turn.Speaker, turn.Text)
 	}
 }
 
@@ -363,6 +355,10 @@ func (s *stubDialogueLLM) DialogueReply(ctx context.Context, card *db.Card, scen
 	return s.reply(card.Name), nil
 }
 
+func (s *stubDialogueLLM) DialogueScene(ctx context.Context, card *db.Card, in llm.DialogueInput) (string, error) {
+	return s.reply(card.Name), nil
+}
+
 type stubTTSEngine struct{}
 
 func (s *stubTTSEngine) TTS(ctx context.Context, text string, voiceReference []byte) ([]byte, []whisperx.Timiing, error) {
@@ -426,6 +422,20 @@ func (p *printingDialogueLLM) DialogueReply(ctx context.Context, card *db.Card, 
 	}
 
 	return llm.CompletionClient{Client: p.inner}.DialogueReply(ctx, card, scenario, history...)
+}
+
+func (p *printingDialogueLLM) DialogueScene(ctx context.Context, card *db.Card, in llm.DialogueInput) (string, error) {
+	idx := atomic.AddInt64(&p.callIdx, 1) - 1
+
+	if !agenticTurnsOnly {
+		fmt.Printf("\n===== dialogue #%d: %s | scenario=%q | history=%v =====\n", idx, card.Name, in.Scenario, in.History)
+
+		if p.maxPrompts > 0 && idx >= p.maxPrompts-1 {
+			return "", fmt.Errorf("stopping after printing dialogue #%d", idx)
+		}
+	}
+
+	return llm.ChatClient{Client: p.inner}.DialogueScene(ctx, card, in)
 }
 
 func tinySilenceWav(d time.Duration, sampleRate int, channels int) []byte {
@@ -503,8 +513,6 @@ func colorName(name string) string {
 func newAgenticGuidedStubServer(t *testing.T, nameA, nameB string) *httptest.Server {
 	t.Helper()
 
-	var nextSpeakerCalls int
-
 	handler := http.NewServeMux()
 	handler.HandleFunc("/v1/chat/completions", func(w http.ResponseWriter, r *http.Request) {
 		defer r.Body.Close()
@@ -532,19 +540,12 @@ func newAgenticGuidedStubServer(t *testing.T, nameA, nameB string) *httptest.Ser
 			content = map[string]any{
 				"characters": []string{nameA, nameB},
 			}
-		case props != nil && props["first_speaker_name"] != nil:
+		case props != nil && props["beats"] != nil:
 			content = map[string]any{
-				"first_speaker_name": nameA,
-				"first_message_text": "hello",
-			}
-		case props != nil && props["next_speaker_name"] != nil:
-			nextSpeakerCalls++
-			next := "END"
-			if nextSpeakerCalls == 1 {
-				next = nameB
-			}
-			content = map[string]any{
-				"next_speaker_name": next,
+				"beats": []map[string]string{
+					{"speaker": nameA, "goal": "open the conversation"},
+					{"speaker": nameB, "goal": "reply naturally"},
+				},
 			}
 		default:
 			content = map[string]any{}

@@ -229,12 +229,62 @@ func TestChatClient_DialogueReply(t *testing.T) {
 	body := string(h.body)
 	for _, want := range []string{
 		"You are Forsen",
-		"Topic: they argue about dota",
+		"Scene: they argue about dota",
 		"Okayeg: you suck",
-		"next single line spoken by Forsen",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("dialogue chat body missing %q\n--- body ---\n%s", want, body)
 		}
+	}
+}
+
+func TestChatClient_DialogueScene_AlternatesOwnTurnsAsAssistant(t *testing.T) {
+	h := &capturingHTTP{}
+	c := ChatClient{Client: New(h, &Config{URL: "http://x", Model: "qwen", MaxTokens: 200})}
+
+	card := &db.Card{Data: &db.CardData{
+		Name: "Forsen",
+		MessageExamples: []db.MessageExample{
+			{Request: "hi", Response: "yo"},
+		},
+	}}
+
+	_, err := c.DialogueScene(context.Background(), card, DialogueInput{
+		Scenario: "forsen and doc argue",
+		Cast:     []string{"Forsen", "DrDisRespect"},
+		History: []DialogueTurn{
+			{Speaker: "Forsen", Text: "you peaked in 2018"},
+			{Speaker: "DrDisRespect", Text: "chubby cheek punk"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var req struct {
+		Messages []struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(h.body, &req); err != nil {
+		t.Fatal(err)
+	}
+
+	// system + 1 example pair (user, assistant) + scene user + Forsen assistant + Doc+cue user = 6
+	wantRoles := []string{"system", "user", "assistant", "user", "assistant", "user"}
+	if len(req.Messages) != len(wantRoles) {
+		t.Fatalf("got %d messages (%+v), want %d", len(req.Messages), req.Messages, len(wantRoles))
+	}
+	for i, want := range wantRoles {
+		if req.Messages[i].Role != want {
+			t.Errorf("msg[%d].role = %q, want %q", i, req.Messages[i].Role, want)
+		}
+	}
+	if req.Messages[4].Content != "you peaked in 2018" {
+		t.Errorf("own prior turn should be assistant without prefix, got %q", req.Messages[4].Content)
+	}
+	if req.Messages[5].Content != "DrDisRespect: chubby cheek punk" {
+		t.Errorf("final user turn = %q, want %q", req.Messages[5].Content, "DrDisRespect: chubby cheek punk")
 	}
 }

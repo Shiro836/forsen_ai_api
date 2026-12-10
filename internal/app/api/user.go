@@ -16,6 +16,7 @@ type filters struct {
 	MaxSfxCount               int
 	SfxTotalLimit             int
 	MaxSingCount              int
+	AgenticMaxTurns           int
 	Token                     string
 	CloseRedemptions          bool
 	ChatCommands              bool
@@ -68,6 +69,7 @@ func (api *API) filters(r *http.Request) template.HTML {
 		MaxSfxCount:               maxSfxCount,
 		SfxTotalLimit:             sfxTotalLimit,
 		MaxSingCount:              maxSingCount,
+		AgenticMaxTurns:           settings.MaxAgenticTurns(),
 		Token:                     settings.Token,
 		CloseRedemptions:          settings.CloseRedemptions,
 		ChatCommands:              settings.ChatCommands,
@@ -138,6 +140,7 @@ func (api *API) updateFilters(w http.ResponseWriter, r *http.Request) {
 		{"max_sfx_count", "max SFX count", &settings.MaxSfxCount},
 		{"sfx_total_limit", "total SFX length", &settings.SfxTotalLimit},
 		{"max_sing_count", "max sing count", &settings.MaxSingCount},
+		{"agentic_max_turns", "Agent Baj max turns", &settings.AgenticMaxTurns},
 	} {
 		raw := r.Form.Get(limit.field)
 		if raw == "" {
@@ -146,6 +149,10 @@ func (api *API) updateFilters(w http.ResponseWriter, r *http.Request) {
 		value, err := strconv.Atoi(raw)
 		if err != nil {
 			fail(http.StatusBadRequest, limit.label+" must be a number")
+			return
+		}
+		if limit.field == "agentic_max_turns" && (value < 1 || value > db.MaxAllowedAgenticTurns) {
+			fail(http.StatusBadRequest, "Agent Baj max turns must be between 1 and 20")
 			return
 		}
 		*limit.dst = &value

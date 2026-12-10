@@ -123,25 +123,39 @@ func flattenText(m llm.Message) string {
 	return b.String()
 }
 
-// AskGuided embeds the schema in the prompt and forces json_object mode —
-// OpenAI-compatible endpoints have no vLLM-style enum-constrained decoding.
+// AskGuided runs a chat completion constrained to schema via json_schema
+// (falling back to json_object when schema is empty) with reasoning disabled.
 func (c *Client) AskGuided(ctx context.Context, messages []llm.Message, schema json.RawMessage, temperature float64) (string, error) {
-	oaMessages := c.convertMessages(messages, 1)
-	if len(schema) > 0 {
-		oaMessages = append(oaMessages, openai.SystemMessage(
-			"Respond ONLY with a JSON object conforming to this JSON schema (no prose, no code fences):\n"+string(schema)))
-	}
-
 	params := openai.ChatCompletionNewParams{
 		Model:    shared.ChatModel(c.Model),
-		Messages: oaMessages,
-		ResponseFormat: openai.ChatCompletionNewParamsResponseFormatUnion{
+		Messages: c.convertMessages(messages, 0),
+	}
+	if len(schema) > 0 {
+		params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{
+			OfJSONSchema: &shared.ResponseFormatJSONSchemaParam{
+				JSONSchema: shared.ResponseFormatJSONSchemaJSONSchemaParam{
+					Name:   "guided_response",
+					Schema: schema,
+					Strict: openai.Bool(true),
+				},
+			},
+		}
+	} else {
+		params.ResponseFormat = openai.ChatCompletionNewParamsResponseFormatUnion{
 			OfJSONObject: &shared.ResponseFormatJSONObjectParam{},
-		},
+		}
 	}
 	c.applyTuning(&params, temperature)
 
-	return c.complete(ctx, params)
+	var reqOpts []option.RequestOption
+	if c.dialect == dialectCompatible {
+		reqOpts = append(reqOpts,
+			option.WithJSONSet("thinking", map[string]string{"type": "disabled"}),
+			option.WithJSONSet("chat_template_kwargs", map[string]bool{"enable_thinking": false}),
+		)
+	}
+
+	return c.complete(ctx, params, reqOpts...)
 }
 
 // Ask runs a plain (non-JSON) chat completion and returns the assistant's raw
