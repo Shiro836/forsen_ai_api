@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -155,12 +154,15 @@ func (s *Service) regexSpans(userSettings *db.UserSettings, text string) []textf
 		return nil
 	}
 
-	patterns := GlobalSwears
-	if len(userSettings.Filters) != 0 {
-		patterns = slices.Concat(patterns, strings.Split(userSettings.Filters, ","))
-	}
-
 	var spans []textfilter.Span
+	spans = s.appendRegexSpans(spans, GlobalSwears, text, true)
+	if len(userSettings.Filters) != 0 {
+		spans = s.appendRegexSpans(spans, strings.Split(userSettings.Filters, ","), text, false)
+	}
+	return spans
+}
+
+func (s *Service) appendRegexSpans(spans []textfilter.Span, patterns []string, text string, applyWhitelist bool) []textfilter.Span {
 	for _, exp := range patterns {
 		exp = strings.TrimSpace(exp)
 		if exp == "" {
@@ -173,6 +175,9 @@ func (s *Service) regexSpans(userSettings *db.UserSettings, text string) []textf
 			continue
 		}
 		for _, m := range r.FindAllStringIndex(text, -1) {
+			if applyWhitelist && isWhitelistedGlobalMatch(text, m[0], m[1]) {
+				continue
+			}
 			spans = append(spans, textfilter.Span{
 				Start: utf8.RuneCountInString(text[:m[0]]),
 				End:   utf8.RuneCountInString(text[:m[1]]),
@@ -180,4 +185,27 @@ func (s *Service) regexSpans(userSettings *db.UserSettings, text string) []textf
 		}
 	}
 	return spans
+}
+
+func isWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r)
+}
+
+func isWhitelistedGlobalMatch(text string, start, end int) bool {
+	for start > 0 {
+		r, size := utf8.DecodeLastRuneInString(text[:start])
+		if !isWordRune(r) {
+			break
+		}
+		start -= size
+	}
+	for end < len(text) {
+		r, size := utf8.DecodeRuneInString(text[end:])
+		if !isWordRune(r) {
+			break
+		}
+		end += size
+	}
+	_, ok := GlobalSwearsWhitelist[strings.ToLower(text[start:end])]
+	return ok
 }
