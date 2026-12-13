@@ -275,7 +275,17 @@ func TestContainersMemory(t *testing.T) {
 		t.Fatalf("unexpected profile: %+v", prof)
 	}
 
-	// Upsert with explicit TurnCount.
+	// TouchMemoryViewerProfileUsed sets last_used_at and survives UpsertMemoryViewerProfile.
+	profUsedAt := base.Add(45 * time.Minute)
+	if err := database.TouchMemoryViewerProfileUsed(ctx, chA, 5001, profUsedAt); err != nil {
+		t.Fatalf("touch viewer profile: %v", err)
+	}
+	prof, err = database.GetMemoryViewerProfile(ctx, chA, 5001)
+	if err != nil || prof.LastUsedAt == nil || !prof.LastUsedAt.Equal(profUsedAt) {
+		t.Fatalf("after touch viewer profile: last_used_at=%v want=%v err=%v", prof.LastUsedAt, profUsedAt, err)
+	}
+
+	// Upsert with explicit TurnCount preserves last_used_at.
 	if err := database.UpsertMemoryViewerProfile(ctx, &MemoryViewerProfile{
 		ChannelID:      chA,
 		ViewerTwitchID: 5001,
@@ -286,13 +296,13 @@ func TestContainersMemory(t *testing.T) {
 		t.Fatalf("upsert explicit turn_count: %v", err)
 	}
 	prof, err = database.GetMemoryViewerProfile(ctx, chA, 5001)
-	if err != nil || prof.TurnCount != 10 || !slices.Equal(prof.Facts, []string{"owns two cats"}) {
+	if err != nil || prof.TurnCount != 10 || !slices.Equal(prof.Facts, []string{"owns two cats"}) || prof.LastUsedAt == nil || !prof.LastUsedAt.Equal(profUsedAt) {
 		t.Fatalf("after explicit upsert: %+v, err=%v", prof, err)
 	}
 
-	// List viewer profiles with search.
+	// List viewer profiles with search includes last_used_at.
 	profiles, err := database.ListMemoryViewerProfiles(ctx, chA, "CATS", 10)
-	if err != nil || len(profiles) != 1 || profiles[0].ViewerTwitchID != 5001 {
+	if err != nil || len(profiles) != 1 || profiles[0].ViewerTwitchID != 5001 || profiles[0].LastUsedAt == nil || !profiles[0].LastUsedAt.Equal(profUsedAt) {
 		t.Fatalf("list profiles search: %+v, err=%v", profiles, err)
 	}
 

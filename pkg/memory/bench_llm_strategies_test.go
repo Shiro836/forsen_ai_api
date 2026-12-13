@@ -1,4 +1,4 @@
-//go:build integration
+//go:build membench
 
 package memory_test
 

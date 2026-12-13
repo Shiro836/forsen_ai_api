@@ -44,6 +44,7 @@ type MemoryViewerProfile struct {
 	ViewerLogin    string
 	Facts          []string
 	TurnCount      int
+	LastUsedAt     *time.Time
 	UpdatedAt      time.Time
 }
 
@@ -206,7 +207,7 @@ func (db *DB) TouchMemoryEpisodesUsed(ctx context.Context, ids []uuid.UUID, used
 // GetMemoryViewerProfile returns (nil, nil) when no profile exists yet.
 func (db *DB) GetMemoryViewerProfile(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64) (*MemoryViewerProfile, error) {
 	query, args, err := psql.Select(
-		"channel_id", "viewer_twitch_id", "viewer_login", "facts", "turn_count", "updated_at",
+		"channel_id", "viewer_twitch_id", "viewer_login", "facts", "turn_count", "last_used_at", "updated_at",
 	).From("memory_viewer_profiles").
 		Where(sq.Eq{"channel_id": channelID, "viewer_twitch_id": viewerTwitchID}).
 		ToSql()
@@ -219,7 +220,7 @@ func (db *DB) GetMemoryViewerProfile(ctx context.Context, channelID uuid.UUID, v
 		factsRaw []byte
 	)
 	err = db.QueryRow(ctx, query, args...).Scan(
-		&p.ChannelID, &p.ViewerTwitchID, &p.ViewerLogin, &factsRaw, &p.TurnCount, &p.UpdatedAt,
+		&p.ChannelID, &p.ViewerTwitchID, &p.ViewerLogin, &factsRaw, &p.TurnCount, &p.LastUsedAt, &p.UpdatedAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -237,13 +238,36 @@ func (db *DB) GetMemoryViewerProfile(ctx context.Context, channelID uuid.UUID, v
 	return &p, nil
 }
 
+func (db *DB) TouchMemoryViewerProfileUsed(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, usedAt time.Time) error {
+	if viewerTwitchID <= 0 {
+		return nil
+	}
+	if usedAt.IsZero() {
+		usedAt = time.Now().UTC()
+	}
+
+	query, args, err := psql.Update("memory_viewer_profiles").
+		Set("last_used_at", usedAt).
+		Where(sq.Eq{"channel_id": channelID, "viewer_twitch_id": viewerTwitchID}).
+		ToSql()
+	if err != nil {
+		return fmt.Errorf("build touch viewer profile query: %w", err)
+	}
+
+	if _, err := db.Exec(ctx, query, args...); err != nil {
+		return fmt.Errorf("touch viewer profile: %w", err)
+	}
+
+	return nil
+}
+
 func (db *DB) ListMemoryViewerProfiles(ctx context.Context, channelID uuid.UUID, search string, limit int) ([]MemoryViewerProfile, error) {
 	if limit <= 0 {
 		limit = defaultMemoryPanelLimit
 	}
 
 	sel := psql.Select(
-		"channel_id", "viewer_twitch_id", "viewer_login", "facts", "turn_count", "updated_at",
+		"channel_id", "viewer_twitch_id", "viewer_login", "facts", "turn_count", "last_used_at", "updated_at",
 	).From("memory_viewer_profiles").
 		Where(sq.Eq{"channel_id": channelID})
 
@@ -276,7 +300,7 @@ func (db *DB) ListMemoryViewerProfiles(ctx context.Context, channelID uuid.UUID,
 			factsRaw []byte
 		)
 		if err := rows.Scan(
-			&p.ChannelID, &p.ViewerTwitchID, &p.ViewerLogin, &factsRaw, &p.TurnCount, &p.UpdatedAt,
+			&p.ChannelID, &p.ViewerTwitchID, &p.ViewerLogin, &factsRaw, &p.TurnCount, &p.LastUsedAt, &p.UpdatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan viewer profile: %w", err)
 		}

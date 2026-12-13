@@ -101,8 +101,13 @@ func (a *memoryStoreAdapter) GetViewerProfile(ctx context.Context, channelID uui
 		ViewerLogin:    p.ViewerLogin,
 		Facts:          p.Facts,
 		TurnCount:      p.TurnCount,
+		LastUsedAt:     p.LastUsedAt,
 		UpdatedAt:      p.UpdatedAt,
 	}, nil
+}
+
+func (a *memoryStoreAdapter) TouchViewerProfile(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, usedAt time.Time) error {
+	return a.db.TouchMemoryViewerProfileUsed(ctx, channelID, viewerTwitchID, usedAt)
 }
 
 func (a *memoryStoreAdapter) IncrementViewerTurnCount(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, viewerLogin string) (int, error) {

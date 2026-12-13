@@ -124,6 +124,11 @@ func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eve
 		close(memDone)
 	} else {
 		leadCard := charCardsSlice[0]
+		var castNames []string
+		if len(charCardsSlice) >= 2 {
+			castNames = make([]string, len(charNames))
+			copy(castNames, charNames)
+		}
 		go func() {
 			defer tools.LogPanic(logger, "agentic memory retrieve")
 			defer close(memDone)
@@ -133,6 +138,7 @@ func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eve
 				ChannelID:      input.Broadcaster.ID,
 				CardID:         leadCard.ID,
 				CardName:       leadCard.Name,
+				CastNames:      castNames,
 				ViewerTwitchID: int64(input.TwitchUserID),
 				ViewerLogin:    input.Requester,
 				Message:        input.Message,

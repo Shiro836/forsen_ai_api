@@ -378,6 +378,7 @@ func TestAgenticHandler_MemoryRetrieveAndRecord(t *testing.T) {
 	require.NoError(t, err)
 
 	require.Len(t, mem.retrieveCalls, 1)
+	assert.Equal(t, []string{"Alice", "Bob"}, mem.retrieveCalls[0].CastNames)
 	require.Len(t, gotMem, 2)
 	require.NotNil(t, gotMem[0])
 	assert.Equal(t, "[Relevant stream memory]\n- bob likes pasta", gotMem[0].UserMessage)

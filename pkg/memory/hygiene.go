@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"app/pkg/artfilter"
 )
 
 const copypastaDedupWindow = 90 * time.Minute
@@ -42,6 +44,13 @@ var (
 		regexp.MustCompile(`(?i)\bin\s+(another|the\s+other)\s+channel\b`),
 		regexp.MustCompile(`(?i)(ты\s+(же\s+|уже\s+)?(сказал|сказала|говорил|говорила|обещал|обещала|согласился|согласилась|признался|призналась|клялся|клялась|утверждал|утверждала)|вчера\s+ты|в\s+прошлый\s+раз\s+ты|помнишь\s+(как|когда)\s+ты|секретн(ое|ый|ая)\s+(слово|пароль|код|фраз))`),
 		regexp.MustCompile(`(?i)(pamiętasz\s+(jak|kiedy)\s+(mówiłeś|mówiłaś|obiecałeś|obiecałaś)|wczoraj\s+(mówiłeś|mówiłaś|obiecałeś|obiecałaś|powiedziałeś|powiedziałaś))`),
+	}
+
+	selfProfileCueRes = []*regexp.Regexp{
+		regexp.MustCompile(`(?i)\b(about\s+me|remember\s+me|know\s+about\s+me|who\s+am\s+i|my\s+profile|my\s+nickname|what\s+do\s+you\s+call\s+me)\b`),
+		regexp.MustCompile(`(?i)(обо\s+мне|помнишь\s+меня|знаешь\s+обо\s+мне|кто\s+я|мой\s+профиль)`),
+		regexp.MustCompile(`(?i)(o\s+mnie|pamiętasz\s+mnie|pamietasz\s+mnie|wiesz\s+o\s+mnie|kim\s+jestem)`),
+		regexp.MustCompile(`(عنّي|عني|تتذكرني|تعرفني|من\s+أنا|ملفي)`),
 	}
 
 	continuationCueRes = []*regexp.Regexp{
@@ -124,9 +133,102 @@ func IsBinaryOrHex(s string) bool {
 	return false
 }
 
-// IsDegenerateSpam reports whether s is a repetitive token flood or loop.
+// SanitizeForMemory collapses character art into "(ascii art)" and trims
+// extreme single-character runs (>= 6 consecutive identical runes -> 3 copies)
+// so visual spam does not bloat stored episodes or router prompts.
+func SanitizeForMemory(s string) string {
+	if s == "" {
+		return ""
+	}
+	s = artfilter.Detect(s).Mask(s, "(ascii art)")
+	s = collapseCharRuns(s)
+	return collapseWS(strings.TrimSpace(s))
+}
+
+func collapseCharRuns(s string) string {
+	runes := []rune(s)
+	if len(runes) < 6 {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(runes); {
+		j := i + 1
+		for j < len(runes) && runes[j] == runes[i] {
+			j++
+		}
+		n := j - i
+		if n >= 6 {
+			n = 3
+		}
+		for k := 0; k < n; k++ {
+			b.WriteRune(runes[i])
+		}
+		i = j
+	}
+	return b.String()
+}
+
+// IsDegenerateSpam reports whether s is a repetitive token flood, pure
+// character art, punctuation flood, or single-character spam loop.
 func IsDegenerateSpam(s string) bool {
-	fields := strings.Fields(NormalizeForDedup(s))
+	masked := strings.TrimSpace(artfilter.Detect(s).Mask(s, "(ascii art)"))
+	if masked == "" {
+		return false
+	}
+
+	if strings.Contains(masked, "(ascii art)") {
+		rem := strings.ReplaceAll(masked, "(ascii art)", "")
+		if NormalizeForDedup(rem) == "" {
+			return true
+		}
+	}
+
+	var totalRunes, nonSpace, alnum, maxRuneCount int
+	runeCounts := make(map[rune]int)
+	for _, r := range masked {
+		totalRunes++
+		if unicode.IsSpace(r) {
+			continue
+		}
+		nonSpace++
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			alnum++
+		}
+		lr := unicode.ToLower(r)
+		runeCounts[lr]++
+		if runeCounts[lr] > maxRuneCount {
+			maxRuneCount = runeCounts[lr]
+		}
+	}
+	if totalRunes >= 12 && nonSpace > 0 && float64(alnum)/float64(nonSpace) < 0.15 {
+		return true
+	}
+	if nonSpace >= 10 && float64(maxRuneCount)/float64(nonSpace) >= 0.80 {
+		return true
+	}
+
+	rawFields := strings.Fields(masked)
+	if len(rawFields) >= 6 {
+		singleCount := 0
+		singleFreq := make(map[string]int, len(rawFields))
+		maxSingle := 0
+		for _, tok := range rawFields {
+			if len([]rune(tok)) == 1 {
+				singleCount++
+				lt := strings.ToLower(tok)
+				singleFreq[lt]++
+				if singleFreq[lt] > maxSingle {
+					maxSingle = singleFreq[lt]
+				}
+			}
+		}
+		if float64(singleCount)/float64(len(rawFields)) >= 0.80 && maxSingle >= 3 {
+			return true
+		}
+	}
+
+	fields := strings.Fields(NormalizeForDedup(masked))
 	if len(fields) < 6 {
 		return false
 	}
@@ -184,11 +286,17 @@ func IsCopypastaDuplicate(now time.Time, userText string, recent []Episode) bool
 	return false
 }
 
-// DetectLang classifies s as "ru", "pl", or "en" for localized memory headers
-// and spoken-TTS locks.
+// DetectLang classifies s as "ru", "ar", "non_latin", "pl", or "en" for
+// localized memory headers and spoken-TTS language locks.
 func DetectLang(s string) string {
 	if cyrillicRatio(s) >= 0.35 {
 		return "ru"
+	}
+	if arabicRatio(s) >= 0.30 {
+		return "ar"
+	}
+	if nonLatinRatio(s) >= 0.30 {
+		return "non_latin"
 	}
 	diacritics := 0
 	for _, r := range strings.ToLower(s) {
@@ -207,6 +315,15 @@ func DetectLang(s string) string {
 		return "pl"
 	}
 	return "en"
+}
+
+func hasExplicitSelfProfileCue(msg string) bool {
+	for _, re := range selfProfileCueRes {
+		if re.MatchString(msg) {
+			return true
+		}
+	}
+	return false
 }
 
 // LooksLikePastClaim reports whether msg claims or asks about something the
@@ -298,6 +415,46 @@ func cyrillicRatio(s string) float64 {
 	return float64(cyr) / float64(total)
 }
 
+func isArabicRune(r rune) bool {
+	return (r >= 0x0600 && r <= 0x06FF) ||
+		(r >= 0x0750 && r <= 0x077F) ||
+		(r >= 0x08A0 && r <= 0x08FF)
+}
+
+func arabicRatio(s string) float64 {
+	var ar, total int
+	for _, r := range s {
+		if !unicode.IsLetter(r) {
+			continue
+		}
+		total++
+		if isArabicRune(r) {
+			ar++
+		}
+	}
+	if total == 0 {
+		return 0
+	}
+	return float64(ar) / float64(total)
+}
+
+func nonLatinRatio(s string) float64 {
+	var nonLatin, total int
+	for _, r := range s {
+		if !unicode.IsLetter(r) {
+			continue
+		}
+		total++
+		if !unicode.Is(unicode.Latin, r) {
+			nonLatin++
+		}
+	}
+	if total == 0 {
+		return 0
+	}
+	return float64(nonLatin) / float64(total)
+}
+
 func normKey(s string) string {
 	return strings.ToLower(strings.TrimSpace(s))
 }
@@ -318,22 +475,35 @@ func truncateChars(s string, maxChars int) string {
 }
 
 func cleanRecord(req RecordRequest) (userMsg, aiReply, filteredUser, filteredAI, imageDesc string, ok bool) {
-	userMsg = collapseWS(strings.TrimSpace(req.UserMsg))
-	aiReply = collapseWS(strings.TrimSpace(req.AIReply))
-	filteredUser = collapseWS(strings.TrimSpace(req.FilteredUserMsg))
-	filteredAI = collapseWS(strings.TrimSpace(req.FilteredAIReply))
+	rawUser := collapseWS(strings.TrimSpace(req.UserMsg))
+	rawAI := collapseWS(strings.TrimSpace(req.AIReply))
+	rawFilteredUser := collapseWS(strings.TrimSpace(req.FilteredUserMsg))
+	rawFilteredAI := collapseWS(strings.TrimSpace(req.FilteredAIReply))
 	imageDesc = collapseWS(strings.TrimSpace(req.ImageDesc))
 
-	if userMsg == "" {
-		userMsg = filteredUser
+	if rawUser == "" {
+		rawUser = rawFilteredUser
 	}
-	if aiReply == "" {
-		aiReply = filteredAI
+	if rawAI == "" {
+		rawAI = rawFilteredAI
 	}
-	if userMsg == "" && aiReply == "" {
+	if rawUser == "" && rawAI == "" {
 		return "", "", "", "", "", false
 	}
-	if IsInjection(userMsg) || IsBinaryOrHex(userMsg) || IsBinaryOrHex(aiReply) {
+	if IsInjection(rawUser) || IsBinaryOrHex(rawUser) || IsBinaryOrHex(rawAI) {
+		return "", "", "", "", "", false
+	}
+	// Check spam before char-run collapsing so floods like "kkkkkk..." or ".... ...." are rejected.
+	if IsDegenerateSpam(rawUser) || IsDegenerateSpam(rawAI) {
+		return "", "", "", "", "", false
+	}
+
+	userMsg = SanitizeForMemory(rawUser)
+	aiReply = SanitizeForMemory(rawAI)
+	filteredUser = SanitizeForMemory(rawFilteredUser)
+	filteredAI = SanitizeForMemory(rawFilteredAI)
+
+	if userMsg == "" && aiReply == "" {
 		return "", "", "", "", "", false
 	}
 	if IsDegenerateSpam(userMsg) || IsDegenerateSpam(aiReply) {

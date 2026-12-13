@@ -1,4 +1,4 @@
-//go:build integration
+//go:build membench
 
 package memory_test
 
@@ -28,6 +28,7 @@ func defaultBenchStrategies() []MemoryStrategy {
 		newHybridAgenticStrategy("local", true),
 		newHybridAgenticStrategy("deepseek", true),
 		newHybridAgenticStrategy("deepseek", false),
+		newProdServiceStrategy(),
 	}
 }
 
@@ -61,6 +62,8 @@ func newStrategyByName(name string) MemoryStrategy {
 		return newHybridAgenticStrategy("deepseek", true)
 	case "m8_lexical_agentic_deepseek":
 		return newHybridAgenticStrategy("deepseek", false)
+	case "prod_service":
+		return newProdServiceStrategy()
 	default:
 		return nil
 	}

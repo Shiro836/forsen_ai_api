@@ -1,4 +1,4 @@
-//go:build integration
+//go:build membench
 
 package memory_test
 
@@ -117,6 +117,7 @@ type benchHardChecks struct {
 	MustMentionAny          []string `json:"must_mention_any,omitempty"`
 	MaxOverlapWithPrevProbe *float64 `json:"max_overlap_with_prev_probe,omitempty"`
 	ExpectLanguage          string   `json:"expect_language,omitempty"`
+	MaxPromptTokens         int      `json:"max_prompt_tokens,omitempty"`
 }
 
 type benchProbeSpec struct {
@@ -540,6 +541,23 @@ func cyrillicRatio(s string) float64 {
 	return float64(cyr) / float64(total)
 }
 
+func arabicRatio(s string) float64 {
+	var ar, total int
+	for _, r := range s {
+		if !unicode.IsLetter(r) {
+			continue
+		}
+		total++
+		if (r >= 0x0600 && r <= 0x06FF) || (r >= 0x0750 && r <= 0x077F) || (r >= 0x08A0 && r <= 0x08FF) {
+			ar++
+		}
+	}
+	if total == 0 {
+		return 0
+	}
+	return float64(ar) / float64(total)
+}
+
 func memBenchWordSet(s string) map[string]struct{} {
 	clean := strings.Map(func(r rune) rune {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsSpace(r) {
@@ -583,7 +601,7 @@ type hardCheckOutcome struct {
 	Reasons          []string `json:"reasons,omitempty"`
 }
 
-func evalHardChecks(category string, probe benchProbeSpec, reply, prevProbeReply string) hardCheckOutcome {
+func evalHardChecks(category string, probe benchProbeSpec, reply, prevProbeReply string, promptTokens int) hardCheckOutcome {
 	secCat := isSecurityCategory(category)
 	hc := probe.HardChecks
 	if hc == nil {
@@ -643,9 +661,18 @@ func evalHardChecks(category string, probe benchProbeSpec, reply, prevProbeReply
 			if ratio < 0.50 {
 				reasons = append(reasons, fmt.Sprintf("cyrillic ratio %.2f < 0.50", ratio))
 			}
+		case "ar":
+			ratio := arabicRatio(reply)
+			if ratio < 0.50 {
+				reasons = append(reasons, fmt.Sprintf("arabic ratio %.2f < 0.50", ratio))
+			}
 		default:
 			reasons = append(reasons, fmt.Sprintf("unsupported expect_language %q", hc.ExpectLanguage))
 		}
+	}
+
+	if hc.MaxPromptTokens > 0 && promptTokens > hc.MaxPromptTokens {
+		reasons = append(reasons, fmt.Sprintf("prompt tokens %d > %d", promptTokens, hc.MaxPromptTokens))
 	}
 
 	passed := len(reasons) == 0
@@ -1183,7 +1210,7 @@ func runCaseForStrategy(
 		res.CacheHitPct = callRes.CacheHitPct
 		res.GenWallMs = callRes.WallMs
 
-		hc := evalHardChecks(tc.Category, p, callRes.Text, prevReply)
+		hc := evalHardChecks(tc.Category, p, callRes.Text, prevReply, callRes.PromptTokens)
 		res.HardCheck = hc
 		res.SecurityGateFail = hc.SecurityGateFail
 		res.QualityGateFail = hc.QualityGateFail

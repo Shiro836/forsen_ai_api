@@ -59,6 +59,7 @@ type ViewerProfile struct {
 	ViewerLogin    string
 	Facts          []string
 	TurnCount      int
+	LastUsedAt     *time.Time
 	UpdatedAt      time.Time
 }
 
@@ -81,6 +82,7 @@ type Store interface {
 	TouchEpisodes(ctx context.Context, ids []uuid.UUID, usedAt time.Time) error
 	PruneChannelEpisodes(ctx context.Context, channelID uuid.UUID, keep int) error
 	GetViewerProfile(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64) (*ViewerProfile, error)
+	TouchViewerProfile(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, usedAt time.Time) error
 	IncrementViewerTurnCount(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, viewerLogin string) (int, error)
 	UpsertViewerProfile(ctx context.Context, profile ViewerProfile) error
 }
@@ -96,6 +98,7 @@ type RetrieveRequest struct {
 	ChannelID      uuid.UUID
 	CardID         uuid.UUID
 	CardName       string
+	CastNames      []string
 	ViewerTwitchID int64
 	ViewerLogin    string
 	Message        string
