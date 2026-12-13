@@ -136,6 +136,11 @@ type UserSettings struct {
 	// FollowsStay is the unticked "drop on higher tier events": follows are
 	// free and bot-able, so by default they yield like chat TTS does.
 	FollowsStay bool `json:"follows_stay,omitempty"`
+
+	// DisableMemory is inverted so zero-value JSON keeps memory on for existing streamers.
+	DisableMemory       bool `json:"disable_memory,omitempty"`
+	CrossCharMemory     bool `json:"cross_char_memory,omitempty"`
+	CrossStreamerMemory bool `json:"cross_streamer_memory,omitempty"`
 }
 
 type EventAction struct {
@@ -334,4 +339,8 @@ func (s *UserSettings) MaxAgenticTurns() int {
 		return DefaultAgenticMaxTurns
 	}
 	return min(*s.AgenticMaxTurns, MaxAllowedAgenticTurns)
+}
+
+func (s *UserSettings) MemoryEnabled() bool {
+	return s == nil || !s.DisableMemory
 }

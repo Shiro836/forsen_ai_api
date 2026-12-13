@@ -17,6 +17,7 @@ import (
 	"app/pkg/archive"
 	"app/pkg/imagetag"
 	"app/pkg/llm"
+	"app/pkg/memory"
 	"app/pkg/s3client"
 	"app/pkg/textfilter"
 
@@ -26,6 +27,8 @@ import (
 	"app/internal/app/monitoring"
 )
 
+const memoryRetrieveTimeout = 15 * time.Second
+
 type AIHandler struct {
 	logger       *slog.Logger
 	llmModel     CharacterLLM
@@ -34,9 +37,10 @@ type AIHandler struct {
 	db           *db.DB
 	s3           *s3client.Client
 	service      *Service
+	mem          Memory
 }
 
-func NewAIHandler(logger *slog.Logger, llmModel CharacterLLM, imageLlm LLMClient, nativeImages bool, db *db.DB, s3 *s3client.Client, service *Service) *AIHandler {
+func NewAIHandler(logger *slog.Logger, llmModel CharacterLLM, imageLlm LLMClient, nativeImages bool, db *db.DB, s3 *s3client.Client, service *Service, mem Memory) *AIHandler {
 	return &AIHandler{
 		logger:       logger,
 		llmModel:     llmModel,
@@ -45,6 +49,7 @@ func NewAIHandler(logger *slog.Logger, llmModel CharacterLLM, imageLlm LLMClient
 		db:           db,
 		s3:           s3,
 		service:      service,
+		mem:          mem,
 	}
 }
 
@@ -94,17 +99,23 @@ func (h *AIHandler) Handle(ctx context.Context, input InteractionInput, eventWri
 		}
 	}
 
+	ttsUserMsg := imagetag.ReplaceImageTags(input.Message)
+
 	var attachments []llm.Attachment
+	var imgNote string
+	var imagesProcessed bool
 	imagesDone := make(chan struct{})
 	if len(imageIDs) == 0 || h.s3 == nil || (!h.nativeImages && h.imageLlm == nil) {
 		close(imagesDone)
 	} else {
+		imagesProcessed = true
 		go func(origMsg string, ids []string) {
 			defer func() {
 				if r := recover(); r != nil {
 					logger.Error("panic in image processing goroutine", "r", r)
 					updatedMessage = origMsg
 					attachments = nil
+					imgNote = ""
 				}
 				close(imagesDone)
 			}()
@@ -113,9 +124,40 @@ func (h *AIHandler) Handle(ctx context.Context, input InteractionInput, eventWri
 			if h.nativeImages {
 				updatedMessage, attachments = attachImages(origMsg, images)
 			} else {
-				updatedMessage = h.describeImages(ctx, logger, origMsg, images)
+				updatedMessage, imgNote = h.describeImages(ctx, logger, origMsg, images)
 			}
 		}(updatedMessage, imageIDs)
+	}
+
+	var memCtx memory.Context
+	var memRetrieved bool
+	memDone := make(chan struct{})
+	if h.mem == nil || input.SkipMemory || input.Broadcaster == nil || input.Character == nil {
+		close(memDone)
+	} else {
+		go func() {
+			defer tools.LogPanic(logger, "memory retrieve")
+			defer close(memDone)
+			rCtx, cancel := context.WithTimeout(ctx, memoryRetrieveTimeout)
+			defer cancel()
+			got, err := h.mem.Retrieve(rCtx, memory.RetrieveRequest{
+				ChannelID:      input.Broadcaster.ID,
+				CardID:         input.Character.ID,
+				CardName:       input.Character.Name,
+				ViewerTwitchID: int64(input.TwitchUserID),
+				ViewerLogin:    input.Requester,
+				Message:        ttsUserMsg,
+				Enabled:        input.UserSettings.MemoryEnabled(),
+				CrossChar:      input.UserSettings != nil && input.UserSettings.CrossCharMemory,
+				CrossStreamer:  input.UserSettings != nil && input.UserSettings.CrossStreamerMemory,
+			})
+			if err != nil {
+				logger.Warn("memory retrieve failed, continuing without memory", "err", err)
+				return
+			}
+			memCtx = got
+			memRetrieved = true
+		}()
 	}
 
 	var llmResult string
@@ -144,7 +186,6 @@ func (h *AIHandler) Handle(ctx context.Context, input InteractionInput, eventWri
 	skipLLMFilterPerUser := input.UserSettings.DisableLLMFilter
 	skipLLMFilter := input.SkipLLMFilterFully || skipLLMFilterPerUser
 
-	ttsUserMsg := imagetag.ReplaceImageTags(input.Message)
 	spokenRequestText, requestMap := spokenRequest(input.Requester+" asked me: ", input.Message)
 	requestRun, err := h.service.filterSpans(ctx, input.UserSettings, spokenRequestText, skipLLMFilter)
 	if err != nil {
@@ -185,15 +226,40 @@ func (h *AIHandler) Handle(ctx context.Context, input InteractionInput, eventWri
 	case <-ctx.Done():
 		return nil
 	}
+	select {
+	case <-memDone:
+	case <-ctx.Done():
+		return nil
+	}
 
 	if input.State.IsSkipped(msgID) {
 		return nil
 	}
 
+	var llmMem *llm.MemoryContext
+	if memRetrieved {
+		userMsg := memCtx.UserMessage
+		if imagesProcessed && updatedMessage != ttsUserMsg {
+			if ttsUserMsg != "" && strings.HasSuffix(userMsg, ttsUserMsg) {
+				userMsg = userMsg[:len(userMsg)-len(ttsUserMsg)] + updatedMessage
+			} else if imgNote != "" {
+				userMsg = userMsg + "\n" + imgNote
+			}
+		}
+		llmMem = &llm.MemoryContext{
+			ExtraTurns:  memCtx.ExtraTurns,
+			UserMessage: userMsg,
+		}
+	}
+
 	go func() {
 		defer tools.LogPanic(logger, "character reply")
 		defer close(llmResultDone)
-		llmResult, llmResultErr = h.llmModel.CharacterReply(ctx, input.Character, input.Requester, updatedMessage, attachments)
+		if memLLM, ok := h.llmModel.(MemoryCharacterLLM); ok && llmMem != nil {
+			llmResult, llmResultErr = memLLM.CharacterReplyWithMemory(ctx, input.Character, input.Requester, updatedMessage, attachments, llmMem)
+		} else {
+			llmResult, llmResultErr = h.llmModel.CharacterReply(ctx, input.Character, input.Requester, updatedMessage, attachments)
+		}
 	}()
 
 	select {
@@ -246,6 +312,30 @@ func (h *AIHandler) Handle(ctx context.Context, input InteractionInput, eventWri
 	case <-responseTtsDone:
 	case <-ctx.Done():
 		return nil
+	}
+
+	if h.mem != nil && !input.SkipMemory && !input.State.IsSkipped(msgID) && ctx.Err() == nil &&
+		input.Broadcaster != nil && input.Character != nil && input.UserSettings.MemoryEnabled() {
+		handlerLabel := input.HandlerLabel
+		if handlerLabel == "" {
+			handlerLabel = "AI"
+		}
+		cardID := input.Character.ID
+		filteredReqOnly := imagetag.ReplaceImageTags(textfilter.Censor(input.Message, requestData.RequestFiltered, "(filtered)"))
+		h.mem.EnqueueRecord(memory.RecordRequest{
+			ChannelID:       input.Broadcaster.ID,
+			CardID:          &cardID,
+			CardName:        input.Character.Name,
+			ViewerTwitchID:  int64(input.TwitchUserID),
+			ViewerLogin:     input.Requester,
+			Handler:         handlerLabel,
+			UserMsg:         ttsUserMsg,
+			AIReply:         llmResult,
+			FilteredUserMsg: filteredReqOnly,
+			FilteredAIReply: filteredResponse,
+			FilterHit:       len(requestSpans) > 0 || len(responseSpans) > 0,
+			ImageDesc:       imgNote,
+		})
 	}
 
 	eventWriter(cleanEvent())
@@ -315,7 +405,7 @@ func attachImages(msg string, images []fetchedImage) (string, []llm.Attachment) 
 // describeImages is the text-only fallback: a separate vision model describes
 // each image and the description is injected into the message in place of the
 // tag.
-func (h *AIHandler) describeImages(ctx context.Context, logger *slog.Logger, msg string, images []fetchedImage) string {
+func (h *AIHandler) describeImages(ctx context.Context, logger *slog.Logger, msg string, images []fetchedImage) (string, string) {
 	analyses := make([]string, len(images))
 	var wg sync.WaitGroup
 	for i, img := range images {
@@ -342,12 +432,14 @@ The description should read like a clever commentary, not like someone talking a
 	}
 	wg.Wait()
 
+	var notes []string
 	for i, img := range images {
 		if analyses[i] == "" {
 			msg = imagetag.ReplaceID(msg, img.id, "")
 			continue
 		}
+		notes = append(notes, strings.TrimSpace(analyses[i]))
 		msg = imagetag.ReplaceID(msg, img.id, "<image_"+img.id+":{"+analyses[i]+"}>")
 	}
-	return msg
+	return msg, strings.Join(notes, " ")
 }

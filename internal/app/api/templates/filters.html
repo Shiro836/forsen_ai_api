@@ -93,6 +93,30 @@
                     {{ template "help-tip" "Skip the regex/word-list content filter (built-in and your custom filters above)." }}
                 </div>
 
+                <div class="flex items-center pb-2 pt-4">
+                    <label for="enable_memory" class="flex items-center cursor-pointer">
+                        <input type="checkbox" id="enable_memory" name="enable_memory" class="mr-2 w-4 h-4" {{ if .EnableMemory }}checked{{ end }}>
+                        AI memory
+                    </label>
+                    {{ template "help-tip" "Characters remember past AI messages and repeat viewers on your channel." }}
+                </div>
+
+                <div class="flex items-center pb-2 pt-4">
+                    <label for="cross_char_memory" class="flex items-center cursor-pointer">
+                        <input type="checkbox" id="cross_char_memory" name="cross_char_memory" class="mr-2 w-4 h-4" {{ if .CrossCharMemory }}checked{{ end }}>
+                        Cross-character memory
+                    </label>
+                    {{ template "help-tip" "Characters can reference what other characters said on your stream." }}
+                </div>
+
+                <div class="flex items-center pb-2 pt-4">
+                    <label for="cross_streamer_memory" class="flex items-center cursor-pointer">
+                        <input type="checkbox" id="cross_streamer_memory" name="cross_streamer_memory" class="mr-2 w-4 h-4" {{ if .CrossStreamerMemory }}checked{{ end }}>
+                        Cross-streamer memory
+                    </label>
+                    {{ template "help-tip" "Share public character memories with other channels that also enable this." }}
+                </div>
+
             </div>
             <div class="mt-6 {{template "save-bar-pinned"}}">
                 {{ template "save-button" "Save" }}

@@ -1,0 +1,99 @@
+<div class="[overflow-wrap:anywhere] min-w-0">
+    <div id="memory_toolbar" class="flex flex-wrap items-center gap-3 pb-4">
+        <input type="search" name="q" value="{{ .Query }}" autocomplete="off"
+            placeholder="search viewer, character, memory"
+            class='{{template "input-class"}} py-1 px-3 w-80 text-sm'
+            hx-get="/control/{{ .TwitchUserID }}/memory"
+            hx-trigger="input changed delay:300ms, search, memory-refresh from:body"
+            hx-target="#memory_results" hx-select="#memory_results" hx-swap="outerHTML"
+            hx-include="this" hx-sync="this:replace">
+        <button type="button" class='{{template "button-2"}} px-3 py-1 text-sm'
+            hx-get="/control/{{ .TwitchUserID }}/memory"
+            hx-target="#memory_results" hx-select="#memory_results" hx-swap="outerHTML"
+            hx-include="#memory_toolbar [name='q']">Refresh</button>
+        <button type="button"
+            class='border-red-400 hover:border-red-600 dark:border-red-700 dark:hover:border-red-400 text-red-700 dark:text-red-300 border-2 rounded px-3 py-1 text-sm'
+            hx-post="/control/{{ .TwitchUserID }}/memory/clear"
+            hx-target="#panel_memory"
+            hx-confirm="Clear all saved AI memories and viewer profiles for this channel?">Clear all</button>
+    </div>
+
+    <div id="memory_results">
+        {{ if .Error }}
+        <div class="py-4 text-center text-sm text-red-600 dark:text-red-400">failed to load: {{ .Error }}</div>
+        {{ else }}
+        <div class="pb-6">
+            <div class="flex items-center gap-2 pb-2">
+                <h2 class="text-sm font-semibold">Viewer Profiles</h2>
+                <span class="text-xs opacity-60">({{ len .Viewers }})</span>
+            </div>
+            {{ if .Viewers }}
+            <div class="flex flex-col gap-2">
+                {{ range .Viewers }}
+                <div class="memory-row rounded border {{template "ui-border-clr"}} p-3 flex items-start justify-between gap-4">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2 text-sm">
+                            <span class="font-semibold">{{ .ViewerLogin }}</span>
+                            <span class="inline-block rounded px-2 py-0.5 text-xs font-medium bg-slate-500/20">{{ .TurnsLabel }}</span>
+                            {{ if .Updated }}<span class="text-xs opacity-60" title="{{ .UpdatedTitle }}">{{ .Updated }}</span>{{ end }}
+                        </div>
+                        {{ if .Facts }}
+                        <ul class="list-disc pl-5 pt-1.5 text-sm space-y-0.5">
+                            {{ range .Facts }}<li>{{ . }}</li>{{ end }}
+                        </ul>
+                        {{ else }}
+                        <div class="pt-1 text-xs opacity-60">No saved facts yet.</div>
+                        {{ end }}
+                    </div>
+                    <button type="button" class='{{template "button-2"}} px-2.5 py-1 text-xs shrink-0'
+                        hx-delete="/control/{{ $.TwitchUserID }}/memory/viewers/{{ .ViewerTwitchID }}"
+                        hx-target="closest .memory-row" hx-swap="outerHTML">Delete</button>
+                </div>
+                {{ end }}
+            </div>
+            {{ else }}
+            <div class="rounded border {{template "ui-border-clr"}} p-4 text-center text-sm opacity-60">
+                {{ if .Query }}No viewer profiles match "{{ .Query }}".{{ else }}No viewer profiles yet.{{ end }}
+            </div>
+            {{ end }}
+        </div>
+
+        <div>
+            <div class="flex items-center gap-2 pb-2">
+                <h2 class="text-sm font-semibold">Recent Memories</h2>
+                <span class="text-xs opacity-60">({{ len .Episodes }})</span>
+            </div>
+            {{ if .Episodes }}
+            <div class="flex flex-col gap-2">
+                {{ range .Episodes }}
+                <div class="memory-row rounded border {{template "ui-border-clr"}} p-3 flex items-start justify-between gap-4">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2 text-sm">
+                            <span class="opacity-60" title="{{ .WhenTitle }}">{{ .When }}</span>
+                            {{ if .ViewerLogin }}<span class="font-semibold">{{ .ViewerLogin }}</span>{{ end }}
+                            {{ if .Handler }}<span class="inline-block rounded px-2 py-0.5 text-xs font-medium bg-sky-500/20 text-sky-700 dark:text-sky-300">{{ .Handler }}</span>{{ end }}
+                            {{ if .CardName }}<span class="opacity-80">{{ .CardName }}</span>{{ end }}
+                            {{ if .FilterHit }}<span class="inline-block rounded px-2 py-0.5 text-xs font-medium bg-amber-500/20 text-amber-700 dark:text-amber-300">filtered</span>{{ end }}
+                        </div>
+                        {{ if .UserMsg }}
+                        <div class="pt-2 text-sm whitespace-pre-wrap">{{ .UserMsg }}</div>
+                        {{ end }}
+                        {{ if .AIReply }}
+                        <div class="pt-2 pl-3 border-l-2 border-violet-400/60 text-sm whitespace-pre-wrap">{{ .AIReply }}</div>
+                        {{ end }}
+                    </div>
+                    <button type="button" class='{{template "button-2"}} px-2.5 py-1 text-xs shrink-0'
+                        hx-delete="/control/{{ $.TwitchUserID }}/memory/episodes/{{ .ID }}"
+                        hx-target="closest .memory-row" hx-swap="outerHTML">Delete</button>
+                </div>
+                {{ end }}
+            </div>
+            {{ else }}
+            <div class="rounded border {{template "ui-border-clr"}} p-4 text-center text-sm opacity-60">
+                {{ if .Query }}No memories match "{{ .Query }}".{{ else }}No memories saved yet.{{ end }}
+            </div>
+            {{ end }}
+        </div>
+        {{ end }}
+    </div>
+</div>

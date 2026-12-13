@@ -3,8 +3,10 @@ package api
 import (
 	"app/db"
 	"app/pkg/ctxstore"
+	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 )
@@ -23,6 +25,9 @@ type filters struct {
 	DisableAudioNormalization bool
 	DisableLLMFilter          bool
 	DisableRegexFilter        bool
+	EnableMemory              bool
+	CrossCharMemory           bool
+	CrossStreamerMemory       bool
 }
 
 func (api *API) filters(r *http.Request) template.HTML {
@@ -76,6 +81,9 @@ func (api *API) filters(r *http.Request) template.HTML {
 		DisableAudioNormalization: settings.DisableAudioNormalization,
 		DisableLLMFilter:          settings.DisableLLMFilter,
 		DisableRegexFilter:        settings.DisableRegexFilter,
+		EnableMemory:              settings.MemoryEnabled(),
+		CrossCharMemory:           settings.CrossCharMemory,
+		CrossStreamerMemory:       settings.CrossStreamerMemory,
 	})
 }
 
@@ -124,13 +132,31 @@ func (api *API) updateFilters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	settings.Filters = normalizeFilters(r.Form.Get("filters"))
-	settings.CustomFilterPrompt = strings.TrimSpace(r.Form.Get("custom_filter_prompt"))
-	settings.CloseRedemptions = r.Form.Get("close_redemptions") == "on"
-	settings.ChatCommands = r.Form.Get("chat_commands") == "on"
-	settings.DisableAudioNormalization = r.Form.Get("disable_audio_normalization") == "on"
-	settings.DisableLLMFilter = r.Form.Get("disable_llm_filter") == "on"
-	settings.DisableRegexFilter = r.Form.Get("disable_regex_filter") == "on"
+	if err := applyFiltersForm(settings, r.Form); err != nil {
+		fail(http.StatusBadRequest, err.Error())
+		return
+	}
+
+	err = api.db.UpdateUserData(r.Context(), user.ID, settings)
+	if err != nil {
+		fail(http.StatusInternalServerError, "failed to update user settings: "+err.Error())
+		return
+	}
+
+	writeSaved(w, r, settingsSaveStatusID, "")
+}
+
+func applyFiltersForm(settings *db.UserSettings, form url.Values) error {
+	settings.Filters = normalizeFilters(form.Get("filters"))
+	settings.CustomFilterPrompt = strings.TrimSpace(form.Get("custom_filter_prompt"))
+	settings.CloseRedemptions = form.Get("close_redemptions") == "on"
+	settings.ChatCommands = form.Get("chat_commands") == "on"
+	settings.DisableAudioNormalization = form.Get("disable_audio_normalization") == "on"
+	settings.DisableLLMFilter = form.Get("disable_llm_filter") == "on"
+	settings.DisableRegexFilter = form.Get("disable_regex_filter") == "on"
+	settings.DisableMemory = form.Get("enable_memory") != "on"
+	settings.CrossCharMemory = form.Get("cross_char_memory") == "on"
+	settings.CrossStreamerMemory = form.Get("cross_streamer_memory") == "on"
 
 	for _, limit := range []struct {
 		field, label string
@@ -142,29 +168,21 @@ func (api *API) updateFilters(w http.ResponseWriter, r *http.Request) {
 		{"max_sing_count", "max sing count", &settings.MaxSingCount},
 		{"agentic_max_turns", "Agent Baj max turns", &settings.AgenticMaxTurns},
 	} {
-		raw := r.Form.Get(limit.field)
+		raw := form.Get(limit.field)
 		if raw == "" {
 			continue
 		}
 		value, err := strconv.Atoi(raw)
 		if err != nil {
-			fail(http.StatusBadRequest, limit.label+" must be a number")
-			return
+			return fmt.Errorf("%s must be a number", limit.label)
 		}
 		if limit.field == "agentic_max_turns" && (value < 1 || value > db.MaxAllowedAgenticTurns) {
-			fail(http.StatusBadRequest, "Agent Baj max turns must be between 1 and 20")
-			return
+			return fmt.Errorf("Agent Baj max turns must be between 1 and 20")
 		}
 		*limit.dst = &value
 	}
 
-	err = api.db.UpdateUserData(r.Context(), user.ID, settings)
-	if err != nil {
-		fail(http.StatusInternalServerError, "failed to update user settings: "+err.Error())
-		return
-	}
-
-	writeSaved(w, r, settingsSaveStatusID, "")
+	return nil
 }
 
 func normalizeFilters(raw string) string {

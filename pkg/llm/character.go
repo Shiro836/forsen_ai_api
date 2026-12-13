@@ -56,12 +56,33 @@ func (c CompletionClient) DialogueReply(ctx context.Context, card *db.Card, scen
 	return c.Ask(ctx, b.String())
 }
 
+// MemoryContext carries post-example memory turns and a formatted final user
+// message so static system + example prefixes stay cacheable.
+type MemoryContext struct {
+	ExtraTurns  []Message
+	UserMessage string
+}
+
 func (c ChatClient) CharacterReply(ctx context.Context, card *db.Card, requester, message string, images []Attachment) (string, error) {
-	user := Message{Role: "user", StrContent: message}
-	if parts := imageParts(images); len(parts) > 0 {
-		user = Message{Role: "user", Content: append([]MessageContent{{Type: "text", Text: message}}, parts...)}
+	return c.CharacterReplyWithMemory(ctx, card, requester, message, images, nil)
+}
+
+// CharacterReplyWithMemory appends memory turns after the card's static system
+// prompt and examples so the prompt prefix stays cached.
+func (c ChatClient) CharacterReplyWithMemory(ctx context.Context, card *db.Card, requester, message string, images []Attachment, mem *MemoryContext) (string, error) {
+	msgs := chatSystemAndExamples(card.Data)
+	if mem != nil && len(mem.ExtraTurns) > 0 {
+		msgs = append(msgs, mem.ExtraTurns...)
 	}
-	msgs := append(chatSystemAndExamples(card.Data), user)
+	userText := message
+	if mem != nil && mem.UserMessage != "" {
+		userText = mem.UserMessage
+	}
+	user := Message{Role: "user", StrContent: userText}
+	if parts := imageParts(images); len(parts) > 0 {
+		user = Message{Role: "user", Content: append([]MessageContent{{Type: "text", Text: userText}}, parts...)}
+	}
+	msgs = append(msgs, user)
 	return c.chatReply(archive.WithLLMKind(ctx, "character"), msgs)
 }
 
@@ -78,6 +99,7 @@ type DialogueInput struct {
 	BeatGoal    string
 	History     []DialogueTurn
 	IsFinalTurn bool
+	Memory      *MemoryContext
 }
 
 func (c ChatClient) DialogueReply(ctx context.Context, card *db.Card, scenario string, history ...string) (string, error) {
@@ -104,7 +126,15 @@ func (c ChatClient) DialogueScene(ctx context.Context, card *db.Card, in Dialogu
 	msgs := chatDialogueSystemAndExamples(d)
 
 	var sceneHeader strings.Builder
+	if in.Memory != nil {
+		if memText := strings.TrimSpace(in.Memory.UserMessage); memText != "" {
+			sceneHeader.WriteString(memText)
+		}
+	}
 	if in.Scenario != "" {
+		if sceneHeader.Len() > 0 {
+			sceneHeader.WriteString("\n\n")
+		}
 		fmt.Fprintf(&sceneHeader, "Scene: %s", in.Scenario)
 	}
 	if len(in.Cast) > 0 {

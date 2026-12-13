@@ -288,3 +288,144 @@ func TestChatClient_DialogueScene_AlternatesOwnTurnsAsAssistant(t *testing.T) {
 		t.Errorf("final user turn = %q, want %q", req.Messages[5].Content, "DrDisRespect: chubby cheek punk")
 	}
 }
+
+func TestChatClient_CharacterReplyWithMemory_PreservesStaticPrefix(t *testing.T) {
+	baseHTTP := &capturingHTTP{}
+	baseClient := ChatClient{Client: New(baseHTTP, &Config{URL: "http://x", Model: "cydonia", MaxTokens: 200})}
+	if _, err := baseClient.CharacterReply(context.Background(), testCard(), "bob", "say hi", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	memHTTP := &capturingHTTP{}
+	memClient := ChatClient{Client: New(memHTTP, &Config{URL: "http://x", Model: "cydonia", MaxTokens: 200})}
+	mem := &MemoryContext{
+		ExtraTurns: []Message{
+			{Role: "user", StrContent: "[bob, 2m ago]\nwhat game?"},
+			{Role: "assistant", StrContent: "minecraft"},
+		},
+		UserMessage: "[Viewer: bob]\nstill playing?",
+	}
+	if _, err := memClient.CharacterReplyWithMemory(context.Background(), testCard(), "bob", "raw ignored", []Attachment{
+		{ID: "img1", Data: []byte("png"), ContentType: "image/png"},
+	}, mem); err != nil {
+		t.Fatal(err)
+	}
+
+	var baseReq, memReq struct {
+		Messages []json.RawMessage `json:"messages"`
+	}
+	if err := json.Unmarshal(baseHTTP.body, &baseReq); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(memHTTP.body, &memReq); err != nil {
+		t.Fatal(err)
+	}
+
+	// system + 2 example pairs (5 static) + 2 extra turns + final user = 8
+	if len(memReq.Messages) != 8 {
+		t.Fatalf("messages = %d, want 8", len(memReq.Messages))
+	}
+	for i := 0; i < 5; i++ {
+		if !bytes.Equal(baseReq.Messages[i], memReq.Messages[i]) {
+			t.Errorf("static prefix msg[%d] drifted:\nbase: %s\nmem:  %s", i, baseReq.Messages[i], memReq.Messages[i])
+		}
+	}
+
+	var extraU, extraA struct {
+		Role    string `json:"role"`
+		Content string `json:"content"`
+	}
+	if err := json.Unmarshal(memReq.Messages[5], &extraU); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(memReq.Messages[6], &extraA); err != nil {
+		t.Fatal(err)
+	}
+	if extraU.Role != "user" || extraU.Content != "[bob, 2m ago]\nwhat game?" {
+		t.Errorf("extraU = %+v", extraU)
+	}
+	if extraA.Role != "assistant" || extraA.Content != "minecraft" {
+		t.Errorf("extraA = %+v", extraA)
+	}
+
+	var finalU struct {
+		Role    string           `json:"role"`
+		Content []MessageContent `json:"content"`
+	}
+	if err := json.Unmarshal(memReq.Messages[7], &finalU); err != nil {
+		t.Fatal(err)
+	}
+	if finalU.Role != "user" || len(finalU.Content) != 2 {
+		t.Fatalf("finalU = %+v, want user with text+image parts", finalU)
+	}
+	if finalU.Content[0].Text != "[Viewer: bob]\nstill playing?" {
+		t.Errorf("finalU text = %q", finalU.Content[0].Text)
+	}
+	if finalU.Content[1].Type != "image_url" {
+		t.Errorf("finalU part[1].type = %q, want image_url", finalU.Content[1].Type)
+	}
+}
+
+func TestChatClient_DialogueScene_WithMemory_PreservesStaticPrefix(t *testing.T) {
+	card := &db.Card{Data: &db.CardData{
+		Name: "Forsen",
+		MessageExamples: []db.MessageExample{
+			{Request: "hi", Response: "yo"},
+		},
+	}}
+
+	baseHTTP := &capturingHTTP{}
+	baseClient := ChatClient{Client: New(baseHTTP, &Config{URL: "http://x", Model: "qwen", MaxTokens: 200})}
+	if _, err := baseClient.DialogueScene(context.Background(), card, DialogueInput{
+		Scenario: "forsen and doc argue",
+		Cast:     []string{"Forsen", "DrDisRespect"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	memHTTP := &capturingHTTP{}
+	memClient := ChatClient{Client: New(memHTTP, &Config{URL: "http://x", Model: "qwen", MaxTokens: 200})}
+	if _, err := memClient.DialogueScene(context.Background(), card, DialogueInput{
+		Scenario: "forsen and doc argue",
+		Cast:     []string{"Forsen", "DrDisRespect"},
+		Memory:   &MemoryContext{UserMessage: "[Relevant stream memory]\n- bob likes pasta"},
+		History: []DialogueTurn{
+			{Speaker: "Forsen", Text: "you peaked in 2018"},
+			{Speaker: "DrDisRespect", Text: "chubby cheek punk"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var baseRaw, memRaw struct {
+		Messages []json.RawMessage `json:"messages"`
+	}
+	if err := json.Unmarshal(baseHTTP.body, &baseRaw); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(memHTTP.body, &memRaw); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if !bytes.Equal(baseRaw.Messages[i], memRaw.Messages[i]) {
+			t.Errorf("static dialogue prefix msg[%d] drifted:\nbase: %s\nmem:  %s", i, baseRaw.Messages[i], memRaw.Messages[i])
+		}
+	}
+
+	var memReq struct {
+		Messages []struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.Unmarshal(memHTTP.body, &memReq); err != nil {
+		t.Fatal(err)
+	}
+	if len(memReq.Messages) != 6 {
+		t.Fatalf("got %d messages, want 6", len(memReq.Messages))
+	}
+	wantFirstUser := "[Relevant stream memory]\n- bob likes pasta\n\nScene: forsen and doc argue\nCharacters in scene: Forsen, DrDisRespect"
+	if memReq.Messages[3].Role != "user" || memReq.Messages[3].Content != wantFirstUser {
+		t.Errorf("msg[3] = (%q, %q), want (user, %q)", memReq.Messages[3].Role, memReq.Messages[3].Content, wantFirstUser)
+	}
+}

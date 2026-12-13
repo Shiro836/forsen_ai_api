@@ -15,6 +15,7 @@ import (
 	"app/internal/app/conns"
 	"app/pkg/agentic"
 	"app/pkg/llm"
+	"app/pkg/memory"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -287,4 +288,120 @@ func TestAgenticHandler_RespectsMaxTurnsAndSingleCharShortCircuit(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, 0, guided.planCalls, "single-character scene must not call planner")
 	assert.Equal(t, int32(1), atomic.LoadInt32(&dlg.calls))
+}
+
+type fakeMemory struct {
+	mu            sync.Mutex
+	retrieveCtx   memory.Context
+	retrieveCalls []memory.RetrieveRequest
+	recordCalls   []memory.RecordRequest
+}
+
+func (f *fakeMemory) Retrieve(_ context.Context, req memory.RetrieveRequest) (memory.Context, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.retrieveCalls = append(f.retrieveCalls, req)
+	return f.retrieveCtx, nil
+}
+
+func (f *fakeMemory) EnqueueRecord(req memory.RecordRequest) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.recordCalls = append(f.recordCalls, req)
+}
+
+func TestExtractDialogueMemoryBlock(t *testing.T) {
+	raw := "snake and forsen talk"
+	assert.Empty(t, extractDialogueMemoryBlock(memory.Context{
+		UserMessage: "[Spoken TTS only — no markdown or *asterisks*.]\n[Viewer: bob]\n" + raw,
+	}, raw))
+	assert.Empty(t, extractDialogueMemoryBlock(memory.Context{
+		UserMessage: "[Viewer: bob]\n" + raw,
+	}, raw))
+	assert.Equal(t, "[Relevant stream memory]\n- (5m ago, Forsen) bob: hi -> Forsen: yo", extractDialogueMemoryBlock(memory.Context{
+		UserMessage: "[Relevant stream memory]\n- (5m ago, Forsen) bob: hi -> Forsen: yo\n\n[Spoken TTS only — no markdown or *asterisks*.]\n[Viewer: bob]\n" + raw,
+	}, raw))
+	assert.Equal(t, "[bob, 2m ago]\nhi\n-> yo", extractDialogueMemoryBlock(memory.Context{
+		ExtraTurns: []llm.Message{
+			{Role: "user", StrContent: "[bob, 2m ago]\nhi"},
+			{Role: "assistant", StrContent: "yo"},
+		},
+		UserMessage: "[Spoken TTS only — no markdown or *asterisks*.]\n[Viewer: bob]\n" + raw,
+	}, raw))
+}
+
+func TestAgenticHandler_MemoryRetrieveAndRecord(t *testing.T) {
+	engine := &fakeStreamEngine{chunks: streamChunks(1, 40*time.Millisecond)}
+	svc := newGateTestService(t, engine)
+
+	idA, idB := uuid.New(), uuid.New()
+	store := &fakeAgenticStore{
+		chars: []db.CharacterBasicInfo{
+			{ID: idA, Name: "Alice"},
+			{ID: idB, Name: "Bob"},
+		},
+		cards: map[uuid.UUID]*db.Card{
+			idA: {ID: idA, Name: "Alice", Data: &db.CardData{Name: "Alice"}},
+			idB: {ID: idB, Name: "Bob", Data: &db.CardData{Name: "Bob"}},
+		},
+	}
+	guided := &fakeGuided{
+		detectReply: `{"characters":["Alice","Bob"],"random_count":0}`,
+		planReply:   `{"beats":[{"speaker":"Alice","goal":"open"},{"speaker":"Bob","goal":"reply"}]}`,
+	}
+
+	var gotMem []*llm.MemoryContext
+	dlg := &fakeDialogueLLM{
+		onCall: func(_ int32, _ *db.Card, in llm.DialogueInput) {
+			gotMem = append(gotMem, in.Memory)
+		},
+	}
+	mem := &fakeMemory{
+		retrieveCtx: memory.Context{
+			UserMessage: "[Relevant stream memory]\n- bob likes pasta\n\n[Spoken TTS only]\n[Viewer: viewer]\nalice and bob talk",
+		},
+	}
+	h := NewAgenticHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), store, agentic.NewDetector(guided), agentic.NewPlanner(guided), dlg, svc)
+	h.SetMemory(mem)
+
+	err := h.Handle(context.Background(), InteractionInput{
+		Requester:          "viewer",
+		TwitchUserID:       42,
+		Broadcaster:        &db.User{ID: uuid.New(), TwitchLogin: "streamer"},
+		Message:            "alice and bob talk",
+		UserSettings:       &db.UserSettings{DisableLLMFilter: true, DisableRegexFilter: true},
+		MsgID:              uuid.New().String(),
+		State:              NewProcessorState(),
+		AudioWriter:        func([]byte) bool { return true },
+		SkipLLMFilterFully: true,
+	}, func(*conns.DataEvent) bool { return true })
+	require.NoError(t, err)
+
+	require.Len(t, mem.retrieveCalls, 1)
+	require.Len(t, gotMem, 2)
+	require.NotNil(t, gotMem[0])
+	assert.Equal(t, "[Relevant stream memory]\n- bob likes pasta", gotMem[0].UserMessage)
+
+	require.Len(t, mem.recordCalls, 1)
+	assert.Equal(t, "Agent BAJ", mem.recordCalls[0].Handler)
+	assert.Equal(t, "Alice, Bob", mem.recordCalls[0].CardName)
+	assert.Contains(t, mem.recordCalls[0].AIReply, "Alice: line from Alice")
+	assert.Contains(t, mem.recordCalls[0].AIReply, "Bob: line from Bob")
+
+	// SkipMemory must bypass both retrieve and record.
+	err = h.Handle(context.Background(), InteractionInput{
+		Requester:          "viewer",
+		TwitchUserID:       42,
+		Broadcaster:        &db.User{ID: uuid.New(), TwitchLogin: "streamer"},
+		Message:            "alice and bob talk",
+		UserSettings:       &db.UserSettings{DisableLLMFilter: true, DisableRegexFilter: true},
+		MsgID:              uuid.New().String(),
+		State:              NewProcessorState(),
+		AudioWriter:        func([]byte) bool { return true },
+		SkipLLMFilterFully: true,
+		SkipMemory:         true,
+	}, func(*conns.DataEvent) bool { return true })
+	require.NoError(t, err)
+	assert.Len(t, mem.retrieveCalls, 1)
+	assert.Len(t, mem.recordCalls, 1)
 }

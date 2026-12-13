@@ -5,6 +5,8 @@
             <button type="button" data-tab="live" class="px-4 py-1 font-medium bg-slate-200 dark:bg-slate-700">Live queue</button>
             <button type="button" data-tab="history" class="px-4 py-1 font-medium border-l {{template "ui-border-clr"}}"
                 hx-get="/control/{{ .User.TwitchUserID }}/history" hx-trigger="click once" hx-target="#panel_history">History</button>
+            <button type="button" data-tab="memory" class="px-4 py-1 font-medium border-l {{template "ui-border-clr"}}"
+                hx-get="/control/{{ .User.TwitchUserID }}/memory" hx-trigger="click once" hx-target="#panel_memory">Memory</button>
         </div>
     </div>
     <div id="panel_live" class="flex flex-col">
@@ -69,6 +71,7 @@
     </div>
     </div>
     <div id="panel_history" class="hidden"></div>
+    <div id="panel_memory" class="hidden"></div>
 </div>
 
 
@@ -78,6 +81,7 @@
         var root = document.getElementById('panel_root');
         var live = document.getElementById('panel_live');
         var hist = document.getElementById('panel_history');
+        var mem = document.getElementById('panel_memory');
         var table = document.getElementById('messages_box');
         var decoder = new TextDecoder('utf-8');
         var ws = null;
@@ -93,11 +97,15 @@
                 });
                 live.classList.toggle('hidden', which !== 'live');
                 hist.classList.toggle('hidden', which !== 'history');
+                mem.classList.toggle('hidden', which !== 'memory');
                 // only the card feed wants a fixed width to wrap text against
-                root.classList.toggle('w-full', which === 'history');
-                root.classList.toggle('pr-6', which === 'history');
+                var wide = which === 'history' || which === 'memory';
+                root.classList.toggle('w-full', wide);
+                root.classList.toggle('pr-6', wide);
                 if (which === 'history') {
                     document.body.dispatchEvent(new Event('history-refresh'));
+                } else if (which === 'memory') {
+                    document.body.dispatchEvent(new Event('memory-refresh'));
                 }
             });
         });

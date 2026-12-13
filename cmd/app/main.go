@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -30,6 +31,7 @@ import (
 	"app/pkg/ffmpeg"
 	"app/pkg/llm"
 	"app/pkg/llmfilter"
+	"app/pkg/memory"
 	"app/pkg/oai"
 	"app/pkg/s3client"
 	"app/pkg/twitch"
@@ -138,9 +140,21 @@ func main() {
 
 	connManager := conns.NewConnectionManager(ctx, logger.WithGroup("conns"), nil)
 
+	memLLMClient := filterLLMClient
+	if cfg.Memory.LLM.URL != "" {
+		memLLMClient = oai.New(&cfg.Memory.LLM)
+	}
+	memCfg := cfg.Memory
+	if memCfg.SlotsURL == "" && cfg.Memory.LLM.URL == "" {
+		memCfg.SlotsURL = strings.TrimSuffix(strings.TrimRight(cfg.FilterLLM.URL, "/"), "/v1") + "/slots"
+	}
+	memService := memory.NewService(logger, memCfg, &memoryStoreAdapter{db: db}, memLLMClient, memLLMClient)
+	memService.Start(ctx)
+	defer memService.Stop()
+
 	procService := processor.NewService(logger.WithGroup("service"), db, s3, ffmpegClient, ttsEngine, chatTTSEngine, singer, whisper, imageLlm, textFilter, connManager)
 
-	aiHandler := processor.NewAIHandler(logger.WithGroup("ai_handler"), characterLlm, imageLlm, cfg.NativeImages, db, s3, procService)
+	aiHandler := processor.NewAIHandler(logger.WithGroup("ai_handler"), characterLlm, imageLlm, cfg.NativeImages, db, s3, procService, memService)
 	ttsHandler := processor.NewTTSHandler(logger.WithGroup("tts_handler"), db, procService)
 	universalHandler := processor.NewUniversalHandler(logger.WithGroup("universal_handler"), db, procService)
 	universalAIHandler := processor.NewUniversalAIHandler(logger.WithGroup("universal_ai_handler"), db, procService, aiHandler)
@@ -148,6 +162,7 @@ func main() {
 	agenticDetector := agentic.NewDetector(filterLLMClient)
 	agenticPlanner := agentic.NewPlanner(filterLLMClient)
 	agenticHandler := processor.NewAgenticHandler(logger.WithGroup("agentic_handler"), db, agenticDetector, agenticPlanner, chatLlm, procService)
+	agenticHandler.SetMemory(memService)
 	chatTTSHandler := processor.NewChatTTSHandler(logger.WithGroup("chat_tts_handler"), db, procService)
 
 	twitchClient := twitch.New(httpClient, &cfg.Twitch)

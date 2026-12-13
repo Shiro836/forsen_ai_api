@@ -1,0 +1,22 @@
+[Unit]
+Description=Memory embedding server (Qwen3-Embedding-0.6B) for character memory retrieval
+After=network.target
+
+[Service]
+Type=simple
+# Pin to GPU 1 so the 27B character model on GPU 0 keeps its VRAM headroom.
+Environment=CUDA_VISIBLE_DEVICES=1
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/forsen/.venvs/membench/bin/python /home/forsen/repos/forsen_ai_api/scripts/memory_embed_server.py \
+  --host 127.0.0.1 \
+  --port 7998
+WorkingDirectory=/home/forsen/repos/forsen_ai_api
+Restart=always
+RestartSec=10
+TimeoutStartSec=300
+
+User=forsen
+Group=forsen
+
+[Install]
+WantedBy=multi-user.target

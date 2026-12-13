@@ -235,6 +235,10 @@ func (api *API) NewRouter() *chi.Mux {
 		router.Get("/control/{twitch_user_id}", api.nav(api.controlPanel))
 		router.Get("/control/{twitch_user_id}/history", http.HandlerFunc(api.controlPanelHistory))
 		router.Get("/control/{twitch_user_id}/history/feed", http.HandlerFunc(api.controlPanelHistoryFeed))
+		router.Get("/control/{twitch_user_id}/memory", http.HandlerFunc(api.memoryPanel))
+		router.Delete("/control/{twitch_user_id}/memory/episodes/{episode_id}", http.HandlerFunc(api.deleteMemoryEpisode))
+		router.Delete("/control/{twitch_user_id}/memory/viewers/{viewer_twitch_id}", http.HandlerFunc(api.deleteMemoryViewer))
+		router.Post("/control/{twitch_user_id}/memory/clear", http.HandlerFunc(api.clearChannelMemory))
 		router.Get("/archive-audio/{channel_id}/{msg_id}/{track_id}", http.HandlerFunc(api.archiveAudio))
 
 		// 7TV emote moderation. Authorization is resolved per request rather than

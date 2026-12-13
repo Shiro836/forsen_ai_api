@@ -14,7 +14,9 @@ import (
 	"app/pkg/agentic"
 	"app/pkg/archive"
 	"app/pkg/llm"
+	"app/pkg/memory"
 	"app/pkg/textfilter"
+	"app/pkg/tools"
 
 	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus"
@@ -33,6 +35,7 @@ type AgenticHandler struct {
 	planner  *agentic.Planner
 	llmModel DialogueLLM
 	service  *Service
+	mem      Memory
 }
 
 func NewAgenticHandler(logger *slog.Logger, db agenticStore, detector *agentic.Detector, planner *agentic.Planner, llmModel DialogueLLM, service *Service) *AgenticHandler {
@@ -44,6 +47,10 @@ func NewAgenticHandler(logger *slog.Logger, db agenticStore, detector *agentic.D
 		llmModel: llmModel,
 		service:  service,
 	}
+}
+
+func (h *AgenticHandler) SetMemory(m Memory) {
+	h.mem = m
 }
 
 func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eventWriter conns.EventWriter) error {
@@ -110,6 +117,38 @@ func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eve
 		return fmt.Errorf("no character cards could be loaded")
 	}
 
+	var memCtx memory.Context
+	var memRetrieved bool
+	memDone := make(chan struct{})
+	if h.mem == nil || input.SkipMemory || input.Broadcaster == nil {
+		close(memDone)
+	} else {
+		leadCard := charCardsSlice[0]
+		go func() {
+			defer tools.LogPanic(logger, "agentic memory retrieve")
+			defer close(memDone)
+			rCtx, cancel := context.WithTimeout(ctx, memoryRetrieveTimeout)
+			defer cancel()
+			got, err := h.mem.Retrieve(rCtx, memory.RetrieveRequest{
+				ChannelID:      input.Broadcaster.ID,
+				CardID:         leadCard.ID,
+				CardName:       leadCard.Name,
+				ViewerTwitchID: int64(input.TwitchUserID),
+				ViewerLogin:    input.Requester,
+				Message:        input.Message,
+				Enabled:        input.UserSettings.MemoryEnabled(),
+				CrossChar:      input.UserSettings != nil && input.UserSettings.CrossCharMemory,
+				CrossStreamer:  input.UserSettings != nil && input.UserSettings.CrossStreamerMemory,
+			})
+			if err != nil {
+				logger.Warn("agentic memory retrieve failed, continuing without memory", "err", err)
+				return
+			}
+			memCtx = got
+			memRetrieved = true
+		}()
+	}
+
 	maxTurns := input.UserSettings.MaxAgenticTurns()
 
 	var beats []agentic.SceneBeat
@@ -126,10 +165,30 @@ func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eve
 		}
 	}
 
+	select {
+	case <-memDone:
+	case <-ctx.Done():
+		return nil
+	}
+
+	var singleCharMem *llm.MemoryContext
+	var dialogueMem *llm.MemoryContext
+	if memRetrieved {
+		singleCharMem = &llm.MemoryContext{
+			ExtraTurns:  memCtx.ExtraTurns,
+			UserMessage: memCtx.UserMessage,
+		}
+		if memBlock := extractDialogueMemoryBlock(memCtx, input.Message); memBlock != "" {
+			dialogueMem = &llm.MemoryContext{UserMessage: memBlock}
+		}
+	}
+
 	skipLLMFilter := input.SkipLLMFilterFully || input.UserSettings.DisableLLMFilter
 	history := make([]llm.DialogueTurn, 0, len(beats))
+	filteredHistory := make([]string, 0, len(beats))
+	anyFilterHit := false
 
-	firstFiltered, firstCard, err := h.generateBeatTurn(ctx, input, beats[0], len(beats) == 1, len(charCardsSlice) == 1, charNames, charCards, nameToID, &history, skipLLMFilter, broadcasterID, msgUUID)
+	firstFiltered, firstCard, err := h.generateBeatTurn(ctx, input, beats[0], len(beats) == 1, len(charCardsSlice) == 1, charNames, charCards, nameToID, &history, &filteredHistory, &anyFilterHit, singleCharMem, dialogueMem, skipLLMFilter, broadcasterID, msgUUID)
 	if err != nil {
 		logger.Error("failed to generate first dialogue turn", "err", err)
 		return fmt.Errorf("failed to generate first dialogue turn: %w", err)
@@ -165,7 +224,7 @@ func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eve
 			break
 		}
 
-		nextText, nextCard, err := h.generateBeatTurn(ctx, input, beats[i], i == len(beats)-1, false, charNames, charCards, nameToID, &history, skipLLMFilter, broadcasterID, msgUUID)
+		nextText, nextCard, err := h.generateBeatTurn(ctx, input, beats[i], i == len(beats)-1, false, charNames, charCards, nameToID, &history, &filteredHistory, &anyFilterHit, singleCharMem, dialogueMem, skipLLMFilter, broadcasterID, msgUUID)
 		if err != nil {
 			logger.Error("failed to prepare next agentic turn", "turn", i, "err", err)
 			break
@@ -205,6 +264,35 @@ func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eve
 	case <-ctx.Done():
 	}
 
+	if h.mem != nil && !input.SkipMemory && !input.State.IsSkipped(msgUUID) && ctx.Err() == nil &&
+		input.Broadcaster != nil && len(history) > 0 && input.UserSettings.MemoryEnabled() {
+		var rawTranscript strings.Builder
+		for i, tr := range history {
+			if i > 0 {
+				rawTranscript.WriteByte('\n')
+			}
+			fmt.Fprintf(&rawTranscript, "%s: %s", strings.TrimSpace(tr.Speaker), tr.Text)
+		}
+		trimmedNames := make([]string, len(charNames))
+		for i, n := range charNames {
+			trimmedNames[i] = strings.TrimSpace(n)
+		}
+		cardID := firstCard.ID
+		h.mem.EnqueueRecord(memory.RecordRequest{
+			ChannelID:       input.Broadcaster.ID,
+			CardID:          &cardID,
+			CardName:        strings.Join(trimmedNames, ", "),
+			ViewerTwitchID:  int64(input.TwitchUserID),
+			ViewerLogin:     input.Requester,
+			Handler:         "Agent BAJ",
+			UserMsg:         input.Message,
+			AIReply:         rawTranscript.String(),
+			FilteredUserMsg: input.Message,
+			FilteredAIReply: strings.Join(filteredHistory, "\n"),
+			FilterHit:       anyFilterHit,
+		})
+	}
+
 	return nil
 }
 
@@ -218,6 +306,10 @@ func (h *AgenticHandler) generateBeatTurn(
 	charCards map[uuid.UUID]*db.Card,
 	nameToID map[string]uuid.UUID,
 	history *[]llm.DialogueTurn,
+	filteredHistory *[]string,
+	anyFilterHit *bool,
+	singleCharMem *llm.MemoryContext,
+	dialogueMem *llm.MemoryContext,
 	skipLLMFilter bool,
 	broadcasterID uuid.UUID,
 	msgUUID uuid.UUID,
@@ -234,7 +326,11 @@ func (h *AgenticHandler) generateBeatTurn(
 	var response string
 	var err error
 	if singleChar {
-		response, err = h.llmModel.CharacterReply(ctx, card, input.Requester, input.Message, nil)
+		if memLLM, ok := h.llmModel.(MemoryCharacterLLM); ok && singleCharMem != nil {
+			response, err = memLLM.CharacterReplyWithMemory(ctx, card, input.Requester, input.Message, nil, singleCharMem)
+		} else {
+			response, err = h.llmModel.CharacterReply(ctx, card, input.Requester, input.Message, nil)
+		}
 	} else {
 		response, err = h.llmModel.DialogueScene(ctx, card, llm.DialogueInput{
 			Scenario:    input.Message,
@@ -242,6 +338,7 @@ func (h *AgenticHandler) generateBeatTurn(
 			BeatGoal:    beat.Goal,
 			History:     *history,
 			IsFinalTurn: isFinalTurn,
+			Memory:      dialogueMem,
 		})
 	}
 	if err != nil {
@@ -256,10 +353,14 @@ func (h *AgenticHandler) generateBeatTurn(
 	archive.RecordTurn(ctx, archive.AgenticTurn{CardID: card.ID.String(), Speaker: card.Name, Text: cleanResponse})
 	h.publishTranscript(ctx, broadcasterID, msgUUID, *history)
 
-	filtered, err := h.filterTurn(ctx, input.UserSettings, input.Message, cleanResponse, skipLLMFilter)
+	filtered, hit, err := h.filterTurn(ctx, input.UserSettings, input.Message, cleanResponse, skipLLMFilter)
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to filter turn: %w", err)
 	}
+	if hit {
+		*anyFilterHit = true
+	}
+	*filteredHistory = append(*filteredHistory, fmt.Sprintf("%s: %s", strings.TrimSpace(card.Name), filtered))
 	return filtered, card, nil
 }
 
@@ -304,13 +405,53 @@ func normalizeSpeakerKey(name string) string {
 
 // filterTurn censors one character line for speech. A turn is model output
 // answering the viewer's scenario, so it is judged the way an AI reply is.
-func (h *AgenticHandler) filterTurn(ctx context.Context, userSettings *db.UserSettings, scenario, text string, skipLLM bool) (string, error) {
+func (h *AgenticHandler) filterTurn(ctx context.Context, userSettings *db.UserSettings, scenario, text string, skipLLM bool) (string, bool, error) {
 	run, err := h.service.filterReplySpans(ctx, userSettings, scenario, text, skipLLM)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	recordFilter(ctx, run, nil)
-	return textfilter.Censor(text, run.Spans(), "(filtered)"), nil
+	spans := run.Spans()
+	return textfilter.Censor(text, spans, "(filtered)"), len(spans) > 0, nil
+}
+
+// extractDialogueMemoryBlock pulls only the memory notes and recent-turn context
+// out of mem so multi-character DialogueScene prompts do not repeat the viewer's
+// scenario line.
+func extractDialogueMemoryBlock(mem memory.Context, rawMsg string) string {
+	var parts []string
+
+	if len(mem.ExtraTurns) > 0 {
+		for i := 0; i < len(mem.ExtraTurns); i += 2 {
+			u := strings.TrimSpace(mem.ExtraTurns[i].StrContent)
+			if i+1 < len(mem.ExtraTurns) {
+				a := strings.TrimSpace(mem.ExtraTurns[i+1].StrContent)
+				if u != "" && a != "" {
+					parts = append(parts, u+"\n-> "+a)
+				} else if u != "" {
+					parts = append(parts, u)
+				}
+			} else if u != "" {
+				parts = append(parts, u)
+			}
+		}
+	}
+
+	if msg := strings.TrimSpace(mem.UserMessage); msg != "" {
+		raw := strings.TrimSpace(rawMsg)
+		if raw != "" && strings.HasSuffix(msg, raw) {
+			prefix := msg[:len(msg)-len(raw)]
+			if idx := strings.LastIndex(prefix, "\n\n"); idx > 0 {
+				if notes := strings.TrimSpace(prefix[:idx]); notes != "" {
+					parts = append(parts, notes)
+				}
+			}
+		} else if len(mem.ExtraTurns) == 0 {
+			parts = append(parts, msg)
+		}
+	}
+
+	return strings.Join(parts, "\n\n")
 }
 
 func stripCI(prefix, msg string) string {

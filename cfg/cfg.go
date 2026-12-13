@@ -9,6 +9,7 @@ import (
 	"app/pkg/clickhouse"
 	"app/pkg/ffmpeg"
 	"app/pkg/llm"
+	"app/pkg/memory"
 	"app/pkg/s3client"
 	"app/pkg/twitch"
 	"app/pkg/whisperx"
@@ -42,7 +43,8 @@ type Config struct {
 	OAI          llm.Config `yaml:"oai"`
 	// FilterLLM serves pkg/llmfilter and the agentic detector/planner on the
 	// local model while clanker stays on OAI.
-	FilterLLM llm.Config `yaml:"filter_llm"`
+	FilterLLM llm.Config    `yaml:"filter_llm"`
+	Memory    memory.Config `yaml:"memory"`
 	// OAICandidate is read only by the llmfilter integration tests. No running
 	// service uses it.
 	OAICandidate llm.Config        `yaml:"oai_candidate"`

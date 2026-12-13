@@ -1626,6 +1626,7 @@ func (api *API) readTryCommands(ctx context.Context, wsClient *ws.Client, state 
 				UserSettings:       &actionSettings,
 				MsgID:              msgID.String(),
 				SkipLLMFilterFully: !llmFilter,
+				SkipMemory:         true,
 				State:              state,
 				AudioWriter:        audioWriter,
 			}

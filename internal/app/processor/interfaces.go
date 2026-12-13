@@ -6,6 +6,7 @@ import (
 	"app/db"
 	"app/internal/app/conns"
 	"app/pkg/llm"
+	"app/pkg/memory"
 	"app/pkg/whisperx"
 )
 
@@ -29,6 +30,8 @@ type InteractionInput struct {
 	AudioWriter conns.AudioWriter
 
 	SkipLLMFilterFully bool
+	SkipMemory         bool
+	HandlerLabel       string
 
 	State *ProcessorState
 }
@@ -51,6 +54,19 @@ type CharacterLLM interface {
 type DialogueLLM interface {
 	CharacterReply(ctx context.Context, card *db.Card, requester, message string, images []llm.Attachment) (string, error)
 	DialogueScene(ctx context.Context, card *db.Card, in llm.DialogueInput) (string, error)
+}
+
+// MemoryCharacterLLM is optionally implemented by CharacterLLM and DialogueLLM
+// backends that accept post-example memory context.
+type MemoryCharacterLLM interface {
+	CharacterReplyWithMemory(ctx context.Context, card *db.Card, requester, message string, images []llm.Attachment, mem *llm.MemoryContext) (string, error)
+}
+
+// Memory retrieves stream memory context and enqueues completed turns for
+// background storage.
+type Memory interface {
+	Retrieve(ctx context.Context, req memory.RetrieveRequest) (memory.Context, error)
+	EnqueueRecord(req memory.RecordRequest)
 }
 
 type TTSClient interface {

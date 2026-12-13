@@ -56,6 +56,7 @@ func (h *UniversalAIHandler) Handle(ctx context.Context, input InteractionInput,
 
 	input.Character = card
 	input.Message = question
+	input.HandlerLabel = "BAJ AI"
 
 	return h.ai.Handle(ctx, input, eventWriter)
 }
