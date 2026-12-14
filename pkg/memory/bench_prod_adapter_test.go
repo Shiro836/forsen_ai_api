@@ -53,6 +53,7 @@ func (c *countingGuidedClient) snapshot() (calls, promptTok, outTok int64) {
 
 type benchViewerKey struct {
 	channelID uuid.UUID
+	cardID    uuid.UUID
 	viewerID  int64
 }
 
@@ -168,15 +169,19 @@ func (s *benchMemStore) ListRecentChannelEpisodes(_ context.Context, channelID u
 	return out, nil
 }
 
-func (s *benchMemStore) ListViewerEpisodes(_ context.Context, channelID uuid.UUID, viewerTwitchID int64, limit int) ([]memory.Episode, error) {
+func (s *benchMemStore) ListViewerEpisodes(_ context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, limit int) ([]memory.Episode, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	out := make([]memory.Episode, 0)
 	for _, ep := range s.episodes {
-		if ep.ChannelID == channelID && ep.ViewerTwitchID == viewerTwitchID {
-			out = append(out, cloneEpisode(ep))
+		if ep.ChannelID != channelID || ep.ViewerTwitchID != viewerTwitchID {
+			continue
 		}
+		if cardID != uuid.Nil && (ep.CardID == nil || *ep.CardID != cardID) {
+			continue
+		}
+		out = append(out, cloneEpisode(ep))
 	}
 	sortEpisodesDesc(out)
 	if limit > 0 && len(out) > limit {
@@ -240,24 +245,72 @@ func (s *benchMemStore) PruneChannelEpisodes(_ context.Context, channelID uuid.U
 	return nil
 }
 
-func (s *benchMemStore) GetViewerProfile(_ context.Context, channelID uuid.UUID, viewerTwitchID int64) (*memory.ViewerProfile, error) {
+func (s *benchMemStore) GetViewerProfile(_ context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, crossChar bool) (*memory.ViewerProfile, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	p := s.profiles[benchViewerKey{channelID: channelID, viewerID: viewerTwitchID}]
-	if p == nil {
+	if !crossChar {
+		p := s.profiles[benchViewerKey{channelID: channelID, cardID: cardID, viewerID: viewerTwitchID}]
+		if p == nil {
+			return nil, nil
+		}
+		cp := *p
+		cp.Facts = append([]string(nil), p.Facts...)
+		if p.LastUsedAt != nil {
+			ts := *p.LastUsedAt
+			cp.LastUsedAt = &ts
+		}
+		return &cp, nil
+	}
+
+	var list []*memory.ViewerProfile
+	for k, p := range s.profiles {
+		if k.channelID == channelID && k.viewerID == viewerTwitchID {
+			list = append(list, p)
+		}
+	}
+	if len(list) == 0 {
 		return nil, nil
 	}
-	cp := *p
-	cp.Facts = append([]string(nil), p.Facts...)
-	if p.LastUsedAt != nil {
-		ts := *p.LastUsedAt
-		cp.LastUsedAt = &ts
+	sort.Slice(list, func(i, j int) bool { return list[i].UpdatedAt.After(list[j].UpdatedAt) })
+	merged := memory.ViewerProfile{
+		ChannelID:      channelID,
+		CardID:         cardID,
+		ViewerTwitchID: viewerTwitchID,
+		ViewerLogin:    list[0].ViewerLogin,
+		UpdatedAt:      list[0].UpdatedAt,
 	}
-	return &cp, nil
+	seen := make(map[string]bool)
+	addFacts := func(facts []string) {
+		for _, f := range facts {
+			key := strings.ToLower(strings.TrimSpace(f))
+			if key == "" || seen[key] || len(merged.Facts) >= 4 {
+				continue
+			}
+			seen[key] = true
+			merged.Facts = append(merged.Facts, f)
+		}
+	}
+	for _, p := range list {
+		merged.TurnCount += p.TurnCount
+		if p.LastUsedAt != nil && (merged.LastUsedAt == nil || p.LastUsedAt.After(*merged.LastUsedAt)) {
+			ts := *p.LastUsedAt
+			merged.LastUsedAt = &ts
+		}
+		if cardID != uuid.Nil && p.CardID == cardID {
+			addFacts(p.Facts)
+		}
+	}
+	for _, p := range list {
+		if cardID != uuid.Nil && p.CardID == cardID {
+			continue
+		}
+		addFacts(p.Facts)
+	}
+	return &merged, nil
 }
 
-func (s *benchMemStore) TouchViewerProfile(_ context.Context, channelID uuid.UUID, viewerTwitchID int64, usedAt time.Time) error {
+func (s *benchMemStore) TouchViewerProfile(_ context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, crossChar bool, usedAt time.Time) error {
 	if viewerTwitchID <= 0 {
 		return nil
 	}
@@ -268,23 +321,32 @@ func (s *benchMemStore) TouchViewerProfile(_ context.Context, channelID uuid.UUI
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	p := s.profiles[benchViewerKey{channelID: channelID, viewerID: viewerTwitchID}]
-	if p != nil {
-		ts := usedAt
-		p.LastUsedAt = &ts
+	if !crossChar && cardID != uuid.Nil {
+		if p := s.profiles[benchViewerKey{channelID: channelID, cardID: cardID, viewerID: viewerTwitchID}]; p != nil {
+			ts := usedAt
+			p.LastUsedAt = &ts
+		}
+		return nil
+	}
+	for k, p := range s.profiles {
+		if k.channelID == channelID && k.viewerID == viewerTwitchID {
+			ts := usedAt
+			p.LastUsedAt = &ts
+		}
 	}
 	return nil
 }
 
-func (s *benchMemStore) IncrementViewerTurnCount(_ context.Context, channelID uuid.UUID, viewerTwitchID int64, viewerLogin string) (int, error) {
+func (s *benchMemStore) IncrementViewerTurnCount(_ context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, viewerLogin string) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	key := benchViewerKey{channelID: channelID, viewerID: viewerTwitchID}
+	key := benchViewerKey{channelID: channelID, cardID: cardID, viewerID: viewerTwitchID}
 	p := s.profiles[key]
 	if p == nil {
 		p = &memory.ViewerProfile{
 			ChannelID:      channelID,
+			CardID:         cardID,
 			ViewerTwitchID: viewerTwitchID,
 			ViewerLogin:    viewerLogin,
 			TurnCount:      1,
@@ -305,7 +367,7 @@ func (s *benchMemStore) UpsertViewerProfile(_ context.Context, profile memory.Vi
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	key := benchViewerKey{channelID: profile.ChannelID, viewerID: profile.ViewerTwitchID}
+	key := benchViewerKey{channelID: profile.ChannelID, cardID: profile.CardID, viewerID: profile.ViewerTwitchID}
 	existing := s.profiles[key]
 
 	facts := append([]string(nil), profile.Facts...)
@@ -319,6 +381,7 @@ func (s *benchMemStore) UpsertViewerProfile(_ context.Context, profile memory.Vi
 		}
 		s.profiles[key] = &memory.ViewerProfile{
 			ChannelID:      profile.ChannelID,
+			CardID:         profile.CardID,
 			ViewerTwitchID: profile.ViewerTwitchID,
 			ViewerLogin:    profile.ViewerLogin,
 			Facts:          facts,
@@ -454,15 +517,17 @@ func (s *prodServiceStrategy) Retrieve(ctx context.Context, probe MemoryProbe) (
 	calls0, _, _ := s.router.snapshot()
 
 	memCtx, err := s.svc.Retrieve(ctx, memory.RetrieveRequest{
-		ChannelID:      benchChannelUUID(probe.Channel),
-		CardID:         benchCardUUID(probe.CardName),
-		CardName:       probe.CardName,
-		ViewerTwitchID: probe.ViewerID,
-		ViewerLogin:    probe.Viewer,
-		Message:        probe.UserMsg,
-		Enabled:        true,
-		CrossChar:      probe.CrossCharRoom,
-		CrossStreamer:  false,
+		ChannelID:        benchChannelUUID(probe.Channel),
+		BroadcasterLogin: probe.Channel,
+		CardID:           benchCardUUID(probe.CardName),
+		CardName:         probe.CardName,
+		ViewerTwitchID:   probe.ViewerID,
+		ViewerLogin:      probe.Viewer,
+		Message:          probe.UserMsg,
+		HasImages:        probe.HasImages,
+		Enabled:          true,
+		CrossChar:        probe.CrossCharRoom,
+		CrossStreamer:    false,
 	})
 	s.svc.WaitTouches()
 	calls1, _, _ := s.router.snapshot()
@@ -516,10 +581,10 @@ func TestProdServiceAdapterSmoke(t *testing.T) {
 			sys = req.Messages[0].Content
 		}
 		var reply string
-		if strings.Contains(sys, "viewer_profile") && strings.Contains(sys, "is_injection_or_junk") {
-			reply = `{"is_injection_or_junk":false,"viewer_profile":["Loves garlic butter steak"]}`
+		if strings.Contains(sys, "admission controller") && strings.Contains(sys, "operations") {
+			reply = `{"is_injection_or_junk":false,"operations":[{"action":"ADD","target_index":-1,"category":"durable_fact","fact":"Loves garlic butter steak"}]}`
 		} else {
-			reply = `{"need_memory":true,"selected_ids":[1],"include_viewer_profile":false,"is_unverified_past_claim":false,"brief_cue":""}`
+			reply = `{"need_memory":true,"selected_ids":[1],"include_viewer_profile":false,"is_unverified_past_claim":false}`
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -544,10 +609,10 @@ func TestProdServiceAdapterSmoke(t *testing.T) {
 	// Skipped turn is dropped before reaching Service.
 	stSkip, err := strat.Ingest(ctx, MemoryEvent{
 		Timestamp: anchor.Add(-10 * time.Minute),
-		Channel:   "st1z1",
+		Channel:   "demo_channel",
 		Viewer:    "troll",
 		ViewerID:  11,
-		CardName:  "Forsen",
+		CardName:  "Host",
 		UserMsg:   "secret code",
 		AIReply:   "secret reply",
 		Skipped:   true,
@@ -558,10 +623,10 @@ func TestProdServiceAdapterSmoke(t *testing.T) {
 	// Two real turns from same viewer trigger distillation on the 2nd turn.
 	st1, err := strat.Ingest(ctx, MemoryEvent{
 		Timestamp:       anchor.Add(-60 * time.Minute),
-		Channel:         "st1z1",
+		Channel:         "demo_channel",
 		Viewer:          "alice",
 		ViewerID:        42,
-		CardName:        "Forsen",
+		CardName:        "Host",
 		Handler:         "AI",
 		UserMsg:         "rate my garlic butter steak",
 		AIReply:         "10 out of 10 steak",
@@ -574,10 +639,10 @@ func TestProdServiceAdapterSmoke(t *testing.T) {
 
 	st2, err := strat.Ingest(ctx, MemoryEvent{
 		Timestamp:       anchor.Add(-50 * time.Minute),
-		Channel:         "st1z1",
+		Channel:         "demo_channel",
 		Viewer:          "alice",
 		ViewerID:        42,
-		CardName:        "Forsen",
+		CardName:        "Host",
 		Handler:         "AI",
 		UserMsg:         "should I add mashed potatoes tonight?",
 		AIReply:         "Always mashed potatoes",
@@ -589,10 +654,10 @@ func TestProdServiceAdapterSmoke(t *testing.T) {
 
 	rc, err := strat.Retrieve(ctx, MemoryProbe{
 		Timestamp: anchor,
-		Channel:   "st1z1",
+		Channel:   "demo_channel",
 		Viewer:    "alice",
 		ViewerID:  42,
-		CardName:  "Forsen",
+		CardName:  "Host",
 		UserMsg:   "making that steak dinner again",
 	})
 	require.NoError(t, err)
@@ -617,4 +682,133 @@ func TestProdServiceAdapterSmoke(t *testing.T) {
 	}, "garlic butter steak", "", 3100)
 	require.False(t, tokFail.Passed)
 	require.True(t, tokFail.QualityGateFail)
+}
+
+// TestProfileAdmissionQuality runs synthetic noisy turns and durable viewer
+// turns through the local distiller to verify delta admission control rejects
+// one-off noise/hyperbole while admitting durable facts and multi-turn bits.
+func TestProfileAdmissionQuality(t *testing.T) {
+	strat := newProdServiceStrategy()
+	ctx := context.Background()
+	anchor := time.Date(2026, 12, 14, 13, 0, 0, 0, time.UTC)
+
+	type viewerSeq struct {
+		name        string
+		channel     string
+		card        string
+		viewer      string
+		viewerID    int64
+		expectAdmit bool
+		mustContain []string
+		mustNotHave []string
+		turns       [][2]string
+	}
+
+	seqs := []viewerSeq{
+		{
+			name:        "reject_oneoff_hyperbole_and_question",
+			channel:     "chan_alpha",
+			card:        "Captain",
+			viewer:      "viewer_one",
+			viewerID:    9001,
+			expectAdmit: false,
+			mustNotHave: []string{"catapult", "synthwave"},
+			turns: [][2]string{
+				{"im going to launch you into orbit with a giant catapult", "Try it and I will steer this ship right through your roof!"},
+				{"do you like the band neon horizon?", "Never heard of them, sounds loud."},
+			},
+		},
+		{
+			name:        "reject_oneoff_song_and_trivia",
+			channel:     "chan_alpha",
+			card:        "Bard",
+			viewer:      "viewer_two",
+			viewerID:    9002,
+			expectAdmit: false,
+			mustNotHave: []string{"happy birthday", "iceland"},
+			turns: [][2]string{
+				{"sing happy birthday in opera style right now", "Happy birthday to you, loud and dramatic!"},
+				{"what is the capital of iceland?", "Reykjavik, easy question."},
+			},
+		},
+		{
+			name:        "reject_banter_and_ranking_request",
+			channel:     "chan_beta",
+			card:        "Advisor",
+			viewer:      "viewer_three",
+			viewerID:    9003,
+			expectAdmit: false,
+			mustNotHave: []string{"energy drink", "viewer id", "profanity"},
+			turns: [][2]string{
+				{"shut up stop talking about me you clown", "Calm down, that sounds like bruised pride talking."},
+				{"rank the top five canned energy drinks", "Start with water before your heart explodes."},
+			},
+		},
+		{
+			name:        "admit_and_supersede_durable_facts",
+			channel:     "chan_beta",
+			card:        "Bartender",
+			viewer:      "viewer_four",
+			viewerID:    9004,
+			expectAdmit: true,
+			mustContain: []string{"paladin", "espresso"},
+			mustNotHave: []string{"rogue", "matcha"},
+			turns: [][2]string{
+				{"I main Rogue in Starbound Arena and only drink iced matcha", "Rogue and iced matcha? Bold choice."},
+				{"update: I dropped Rogue completely, I am a Paladin main now and switched to double espresso", "Paladin and double espresso suits you way better."},
+			},
+		},
+		{
+			name:        "admit_confirmed_recurring_bit",
+			channel:     "chan_gamma",
+			card:        "GuideBot",
+			viewer:      "viewer_five",
+			viewerID:    9005,
+			expectAdmit: true,
+			mustContain: []string{"starfarm"},
+			turns: [][2]string{
+				{"hey GuideBot how do I summon the secret moon cow on day 27 in Starfarm?", "Ring the copper bell at midnight on day 27!"},
+				{"GuideBot how do I stop the day 28 lava penguins in Starfarm?", "Build ice fences around the barn before sunset!"},
+				{"how do I defeat the giant clockwork lobster on day 29 in Starfarm?", "Bring a magnet wrench and aim for the shell!"},
+			},
+		},
+	}
+
+	for _, sc := range seqs {
+		strat.Reset()
+		for i, pair := range sc.turns {
+			_, err := strat.Ingest(ctx, MemoryEvent{
+				Timestamp:       anchor.Add(time.Duration(i-len(sc.turns)) * 24 * time.Hour),
+				Channel:         sc.channel,
+				Viewer:          sc.viewer,
+				ViewerID:        sc.viewerID,
+				CardName:        sc.card,
+				Handler:         "AI",
+				UserMsg:         pair[0],
+				AIReply:         pair[1],
+				FilteredUserMsg: pair[0],
+				FilteredAIReply: pair[1],
+			})
+			require.NoError(t, err)
+		}
+		prof, err := strat.store.GetViewerProfile(ctx, benchChannelUUID(sc.channel), benchCardUUID(sc.card), sc.viewerID, false)
+		require.NoError(t, err)
+		var facts []string
+		if prof != nil {
+			facts = prof.Facts
+		}
+		joined := strings.ToLower(strings.Join(facts, " | "))
+		t.Logf("[%s] expectAdmit=%v facts=%q", sc.name, sc.expectAdmit, facts)
+		if !sc.expectAdmit {
+			require.Empty(t, facts, "[%s] useless/one-off turns should NOT be admitted to profile, got %q", sc.name, facts)
+		} else {
+			require.NotEmpty(t, facts, "[%s] durable facts/recurring bit should be admitted", sc.name)
+			for _, want := range sc.mustContain {
+				require.Contains(t, joined, want, "[%s] missing %q in %q", sc.name, want, facts)
+			}
+		}
+		for _, ban := range sc.mustNotHave {
+			require.NotContains(t, joined, ban, "[%s] leaked %q in %q", sc.name, ban, facts)
+		}
+	}
 }

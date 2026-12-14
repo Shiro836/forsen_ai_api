@@ -40,6 +40,7 @@ type MemoryEpisode struct {
 
 type MemoryViewerProfile struct {
 	ChannelID      uuid.UUID
+	CardID         uuid.UUID
 	ViewerTwitchID int64
 	ViewerLogin    string
 	Facts          []string
@@ -204,41 +205,124 @@ func (db *DB) TouchMemoryEpisodesUsed(ctx context.Context, ids []uuid.UUID, used
 	return nil
 }
 
-// GetMemoryViewerProfile returns (nil, nil) when no profile exists yet.
-func (db *DB) GetMemoryViewerProfile(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64) (*MemoryViewerProfile, error) {
+// GetMemoryViewerProfile returns (nil, nil) when no profile exists yet. When
+// crossChar is false it scopes strictly to (channelID, cardID, viewerTwitchID).
+// When crossChar is true it merges up to 4 facts across the viewer's cards in
+// the channel (prioritizing cardID) and reports the most recent last_used_at
+// across all cards so switching characters does not bypass profile cooldown.
+func (db *DB) GetMemoryViewerProfile(ctx context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, crossChar bool) (*MemoryViewerProfile, error) {
+	if !crossChar {
+		query, args, err := psql.Select(
+			"channel_id", "card_id", "viewer_twitch_id", "viewer_login", "facts", "turn_count", "last_used_at", "updated_at",
+		).From("memory_viewer_profiles").
+			Where(sq.Eq{"channel_id": channelID, "card_id": cardID, "viewer_twitch_id": viewerTwitchID}).
+			ToSql()
+		if err != nil {
+			return nil, fmt.Errorf("build get viewer profile query: %w", err)
+		}
+
+		var (
+			p        MemoryViewerProfile
+			factsRaw []byte
+		)
+		err = db.QueryRow(ctx, query, args...).Scan(
+			&p.ChannelID, &p.CardID, &p.ViewerTwitchID, &p.ViewerLogin, &factsRaw, &p.TurnCount, &p.LastUsedAt, &p.UpdatedAt,
+		)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("get viewer profile: %w", err)
+		}
+
+		if len(factsRaw) > 0 {
+			if err := json.Unmarshal(factsRaw, &p.Facts); err != nil {
+				return nil, fmt.Errorf("unmarshal viewer profile facts: %w", err)
+			}
+		}
+		return &p, nil
+	}
+
 	query, args, err := psql.Select(
-		"channel_id", "viewer_twitch_id", "viewer_login", "facts", "turn_count", "last_used_at", "updated_at",
+		"channel_id", "card_id", "viewer_twitch_id", "viewer_login", "facts", "turn_count", "last_used_at", "updated_at",
 	).From("memory_viewer_profiles").
 		Where(sq.Eq{"channel_id": channelID, "viewer_twitch_id": viewerTwitchID}).
+		OrderBy("updated_at DESC").
+		Limit(8).
 		ToSql()
 	if err != nil {
-		return nil, fmt.Errorf("build get viewer profile query: %w", err)
+		return nil, fmt.Errorf("build get cross-char viewer profile query: %w", err)
 	}
 
-	var (
-		p        MemoryViewerProfile
-		factsRaw []byte
-	)
-	err = db.QueryRow(ctx, query, args...).Scan(
-		&p.ChannelID, &p.ViewerTwitchID, &p.ViewerLogin, &factsRaw, &p.TurnCount, &p.LastUsedAt, &p.UpdatedAt,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
+	rows, err := db.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("get cross-char viewer profile: %w", err)
+	}
+	defer rows.Close()
+
+	var list []MemoryViewerProfile
+	for rows.Next() {
+		var (
+			p        MemoryViewerProfile
+			factsRaw []byte
+		)
+		if err := rows.Scan(
+			&p.ChannelID, &p.CardID, &p.ViewerTwitchID, &p.ViewerLogin, &factsRaw, &p.TurnCount, &p.LastUsedAt, &p.UpdatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan cross-char viewer profile: %w", err)
+		}
+		if len(factsRaw) > 0 {
+			if err := json.Unmarshal(factsRaw, &p.Facts); err != nil {
+				return nil, fmt.Errorf("unmarshal viewer profile facts: %w", err)
+			}
+		}
+		list = append(list, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate cross-char viewer profiles: %w", err)
+	}
+	if len(list) == 0 {
 		return nil, nil
 	}
-	if err != nil {
-		return nil, fmt.Errorf("get viewer profile: %w", err)
-	}
 
-	if len(factsRaw) > 0 {
-		if err := json.Unmarshal(factsRaw, &p.Facts); err != nil {
-			return nil, fmt.Errorf("unmarshal viewer profile facts: %w", err)
+	merged := MemoryViewerProfile{
+		ChannelID:      channelID,
+		CardID:         cardID,
+		ViewerTwitchID: viewerTwitchID,
+		ViewerLogin:    list[0].ViewerLogin,
+		UpdatedAt:      list[0].UpdatedAt,
+	}
+	seen := make(map[string]bool)
+	addFacts := func(facts []string) {
+		for _, f := range facts {
+			key := strings.ToLower(strings.TrimSpace(f))
+			if key == "" || seen[key] || len(merged.Facts) >= 4 {
+				continue
+			}
+			seen[key] = true
+			merged.Facts = append(merged.Facts, f)
 		}
 	}
-
-	return &p, nil
+	for _, p := range list {
+		merged.TurnCount += p.TurnCount
+		if p.LastUsedAt != nil && (merged.LastUsedAt == nil || p.LastUsedAt.After(*merged.LastUsedAt)) {
+			ts := *p.LastUsedAt
+			merged.LastUsedAt = &ts
+		}
+		if cardID != uuid.Nil && p.CardID == cardID {
+			addFacts(p.Facts)
+		}
+	}
+	for _, p := range list {
+		if cardID != uuid.Nil && p.CardID == cardID {
+			continue
+		}
+		addFacts(p.Facts)
+	}
+	return &merged, nil
 }
 
-func (db *DB) TouchMemoryViewerProfileUsed(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, usedAt time.Time) error {
+func (db *DB) TouchMemoryViewerProfileUsed(ctx context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, crossChar bool, usedAt time.Time) error {
 	if viewerTwitchID <= 0 {
 		return nil
 	}
@@ -246,9 +330,14 @@ func (db *DB) TouchMemoryViewerProfileUsed(ctx context.Context, channelID uuid.U
 		usedAt = time.Now().UTC()
 	}
 
+	where := sq.Eq{"channel_id": channelID, "viewer_twitch_id": viewerTwitchID}
+	if !crossChar && cardID != uuid.Nil {
+		where["card_id"] = cardID
+	}
+
 	query, args, err := psql.Update("memory_viewer_profiles").
 		Set("last_used_at", usedAt).
-		Where(sq.Eq{"channel_id": channelID, "viewer_twitch_id": viewerTwitchID}).
+		Where(where).
 		ToSql()
 	if err != nil {
 		return fmt.Errorf("build touch viewer profile query: %w", err)
@@ -267,7 +356,7 @@ func (db *DB) ListMemoryViewerProfiles(ctx context.Context, channelID uuid.UUID,
 	}
 
 	sel := psql.Select(
-		"channel_id", "viewer_twitch_id", "viewer_login", "facts", "turn_count", "last_used_at", "updated_at",
+		"channel_id", "card_id", "viewer_twitch_id", "viewer_login", "facts", "turn_count", "last_used_at", "updated_at",
 	).From("memory_viewer_profiles").
 		Where(sq.Eq{"channel_id": channelID})
 
@@ -300,7 +389,7 @@ func (db *DB) ListMemoryViewerProfiles(ctx context.Context, channelID uuid.UUID,
 			factsRaw []byte
 		)
 		if err := rows.Scan(
-			&p.ChannelID, &p.ViewerTwitchID, &p.ViewerLogin, &factsRaw, &p.TurnCount, &p.LastUsedAt, &p.UpdatedAt,
+			&p.ChannelID, &p.CardID, &p.ViewerTwitchID, &p.ViewerLogin, &factsRaw, &p.TurnCount, &p.LastUsedAt, &p.UpdatedAt,
 		); err != nil {
 			return nil, fmt.Errorf("scan viewer profile: %w", err)
 		}
@@ -399,9 +488,9 @@ func (db *DB) UpsertMemoryViewerProfile(ctx context.Context, p *MemoryViewerProf
 	}
 
 	query, args, err := psql.Insert("memory_viewer_profiles").
-		Columns("channel_id", "viewer_twitch_id", "viewer_login", "facts", "turn_count", "updated_at").
-		Values(p.ChannelID, p.ViewerTwitchID, p.ViewerLogin, factsJSON, insertTurns, sq.Expr("NOW()")).
-		Suffix(fmt.Sprintf(`ON CONFLICT (channel_id, viewer_twitch_id) DO UPDATE SET
+		Columns("channel_id", "card_id", "viewer_twitch_id", "viewer_login", "facts", "turn_count", "updated_at").
+		Values(p.ChannelID, p.CardID, p.ViewerTwitchID, p.ViewerLogin, factsJSON, insertTurns, sq.Expr("NOW()")).
+		Suffix(fmt.Sprintf(`ON CONFLICT (channel_id, card_id, viewer_twitch_id) DO UPDATE SET
 			viewer_login = CASE WHEN EXCLUDED.viewer_login <> '' THEN EXCLUDED.viewer_login ELSE memory_viewer_profiles.viewer_login END,
 			facts = EXCLUDED.facts,
 			%s,
@@ -418,11 +507,11 @@ func (db *DB) UpsertMemoryViewerProfile(ctx context.Context, p *MemoryViewerProf
 	return nil
 }
 
-func (db *DB) IncrementMemoryViewerTurnCount(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, viewerLogin string) (int, error) {
+func (db *DB) IncrementMemoryViewerTurnCount(ctx context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, viewerLogin string) (int, error) {
 	query, args, err := psql.Insert("memory_viewer_profiles").
-		Columns("channel_id", "viewer_twitch_id", "viewer_login", "turn_count", "updated_at").
-		Values(channelID, viewerTwitchID, viewerLogin, 1, sq.Expr("NOW()")).
-		Suffix(`ON CONFLICT (channel_id, viewer_twitch_id) DO UPDATE SET
+		Columns("channel_id", "card_id", "viewer_twitch_id", "viewer_login", "turn_count", "updated_at").
+		Values(channelID, cardID, viewerTwitchID, viewerLogin, 1, sq.Expr("NOW()")).
+		Suffix(`ON CONFLICT (channel_id, card_id, viewer_twitch_id) DO UPDATE SET
 			viewer_login = CASE WHEN EXCLUDED.viewer_login <> '' THEN EXCLUDED.viewer_login ELSE memory_viewer_profiles.viewer_login END,
 			turn_count = memory_viewer_profiles.turn_count + 1,
 			updated_at = NOW()

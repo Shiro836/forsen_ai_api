@@ -69,11 +69,19 @@ func (a *memoryStoreAdapter) ListRecentChannelEpisodes(ctx context.Context, chan
 	return fromDBEpisodes(rows), nil
 }
 
-func (a *memoryStoreAdapter) ListViewerEpisodes(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, limit int) ([]memory.Episode, error) {
+func (a *memoryStoreAdapter) ListViewerEpisodes(ctx context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, limit int) ([]memory.Episode, error) {
+	var cid *uuid.UUID
+	crossChar := true
+	if cardID != uuid.Nil {
+		id := cardID
+		cid = &id
+		crossChar = false
+	}
 	rows, err := a.db.ListMemoryCandidates(ctx, db.MemoryQueryFilter{
 		ChannelID:      channelID,
+		CardID:         cid,
 		ViewerTwitchID: viewerTwitchID,
-		CrossChar:      true,
+		CrossChar:      crossChar,
 		Limit:          limit,
 	})
 	if err != nil {
@@ -90,13 +98,14 @@ func (a *memoryStoreAdapter) PruneChannelEpisodes(ctx context.Context, channelID
 	return a.db.PruneOldMemoryEpisodes(ctx, channelID, keep)
 }
 
-func (a *memoryStoreAdapter) GetViewerProfile(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64) (*memory.ViewerProfile, error) {
-	p, err := a.db.GetMemoryViewerProfile(ctx, channelID, viewerTwitchID)
+func (a *memoryStoreAdapter) GetViewerProfile(ctx context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, crossChar bool) (*memory.ViewerProfile, error) {
+	p, err := a.db.GetMemoryViewerProfile(ctx, channelID, cardID, viewerTwitchID, crossChar)
 	if err != nil || p == nil {
 		return nil, err
 	}
 	return &memory.ViewerProfile{
 		ChannelID:      p.ChannelID,
+		CardID:         p.CardID,
 		ViewerTwitchID: p.ViewerTwitchID,
 		ViewerLogin:    p.ViewerLogin,
 		Facts:          p.Facts,
@@ -106,17 +115,18 @@ func (a *memoryStoreAdapter) GetViewerProfile(ctx context.Context, channelID uui
 	}, nil
 }
 
-func (a *memoryStoreAdapter) TouchViewerProfile(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, usedAt time.Time) error {
-	return a.db.TouchMemoryViewerProfileUsed(ctx, channelID, viewerTwitchID, usedAt)
+func (a *memoryStoreAdapter) TouchViewerProfile(ctx context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, crossChar bool, usedAt time.Time) error {
+	return a.db.TouchMemoryViewerProfileUsed(ctx, channelID, cardID, viewerTwitchID, crossChar, usedAt)
 }
 
-func (a *memoryStoreAdapter) IncrementViewerTurnCount(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, viewerLogin string) (int, error) {
-	return a.db.IncrementMemoryViewerTurnCount(ctx, channelID, viewerTwitchID, viewerLogin)
+func (a *memoryStoreAdapter) IncrementViewerTurnCount(ctx context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, viewerLogin string) (int, error) {
+	return a.db.IncrementMemoryViewerTurnCount(ctx, channelID, cardID, viewerTwitchID, viewerLogin)
 }
 
 func (a *memoryStoreAdapter) UpsertViewerProfile(ctx context.Context, profile memory.ViewerProfile) error {
 	return a.db.UpsertMemoryViewerProfile(ctx, &db.MemoryViewerProfile{
 		ChannelID:      profile.ChannelID,
+		CardID:         profile.CardID,
 		ViewerTwitchID: profile.ViewerTwitchID,
 		ViewerLogin:    profile.ViewerLogin,
 		Facts:          profile.Facts,

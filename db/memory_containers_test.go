@@ -245,42 +245,53 @@ func TestContainersMemory(t *testing.T) {
 	}
 
 	// Viewer profile: missing returns (nil, nil).
-	missing, err := database.GetMemoryViewerProfile(ctx, chA, 9999)
+	missing, err := database.GetMemoryViewerProfile(ctx, chA, card1, 9999, false)
 	if err != nil || missing != nil {
 		t.Fatalf("missing profile = (%v, %v), want (nil, nil)", missing, err)
 	}
 
-	// Increment turn count + upsert facts + increment preserving facts.
-	cnt, err := database.IncrementMemoryViewerTurnCount(ctx, chA, 5001, "baj_one")
+	// Increment turn count + upsert facts + increment preserving facts (scoped to card1).
+	cnt, err := database.IncrementMemoryViewerTurnCount(ctx, chA, card1, 5001, "baj_one")
 	if err != nil || cnt != 1 {
 		t.Fatalf("first increment = (%d, %v), want (1, nil)", cnt, err)
 	}
 	if err := database.UpsertMemoryViewerProfile(ctx, &MemoryViewerProfile{
 		ChannelID:      chA,
+		CardID:         card1,
 		ViewerTwitchID: 5001,
 		ViewerLogin:    "baj_one",
 		Facts:          []string{"owns a cat", "lives in Sweden"},
 	}); err != nil {
 		t.Fatalf("upsert auto-inc: %v", err)
 	}
-	cnt, err = database.IncrementMemoryViewerTurnCount(ctx, chA, 5001, "baj_one_renamed")
+	cnt, err = database.IncrementMemoryViewerTurnCount(ctx, chA, card1, 5001, "baj_one_renamed")
 	if err != nil || cnt != 3 {
 		t.Fatalf("increment after upsert = (%d, %v), want (3, nil)", cnt, err)
 	}
-	prof, err := database.GetMemoryViewerProfile(ctx, chA, 5001)
+	prof, err := database.GetMemoryViewerProfile(ctx, chA, card1, 5001, false)
 	if err != nil || prof == nil {
 		t.Fatalf("get profile: (%v, %v)", prof, err)
 	}
 	if prof.ViewerLogin != "baj_one_renamed" || prof.TurnCount != 3 || !slices.Equal(prof.Facts, []string{"owns a cat", "lives in Sweden"}) {
 		t.Fatalf("unexpected profile: %+v", prof)
 	}
+	// With crossChar=false, card2 must not see card1's profile.
+	otherCardProf, err := database.GetMemoryViewerProfile(ctx, chA, card2, 5001, false)
+	if err != nil || otherCardProf != nil {
+		t.Fatalf("card2 crossChar=false leaked card1 profile: (%+v, %v)", otherCardProf, err)
+	}
+	// With crossChar=true, card2 can see the merged channel profile.
+	crossCardProf, err := database.GetMemoryViewerProfile(ctx, chA, card2, 5001, true)
+	if err != nil || crossCardProf == nil || !slices.Equal(crossCardProf.Facts, []string{"owns a cat", "lives in Sweden"}) {
+		t.Fatalf("card2 crossChar=true profile: (%+v, %v)", crossCardProf, err)
+	}
 
 	// TouchMemoryViewerProfileUsed sets last_used_at and survives UpsertMemoryViewerProfile.
 	profUsedAt := base.Add(45 * time.Minute)
-	if err := database.TouchMemoryViewerProfileUsed(ctx, chA, 5001, profUsedAt); err != nil {
+	if err := database.TouchMemoryViewerProfileUsed(ctx, chA, card1, 5001, false, profUsedAt); err != nil {
 		t.Fatalf("touch viewer profile: %v", err)
 	}
-	prof, err = database.GetMemoryViewerProfile(ctx, chA, 5001)
+	prof, err = database.GetMemoryViewerProfile(ctx, chA, card1, 5001, false)
 	if err != nil || prof.LastUsedAt == nil || !prof.LastUsedAt.Equal(profUsedAt) {
 		t.Fatalf("after touch viewer profile: last_used_at=%v want=%v err=%v", prof.LastUsedAt, profUsedAt, err)
 	}
@@ -288,6 +299,7 @@ func TestContainersMemory(t *testing.T) {
 	// Upsert with explicit TurnCount preserves last_used_at.
 	if err := database.UpsertMemoryViewerProfile(ctx, &MemoryViewerProfile{
 		ChannelID:      chA,
+		CardID:         card1,
 		ViewerTwitchID: 5001,
 		ViewerLogin:    "baj_one_renamed",
 		Facts:          []string{"owns two cats"},
@@ -295,7 +307,7 @@ func TestContainersMemory(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("upsert explicit turn_count: %v", err)
 	}
-	prof, err = database.GetMemoryViewerProfile(ctx, chA, 5001)
+	prof, err = database.GetMemoryViewerProfile(ctx, chA, card1, 5001, false)
 	if err != nil || prof.TurnCount != 10 || !slices.Equal(prof.Facts, []string{"owns two cats"}) || prof.LastUsedAt == nil || !prof.LastUsedAt.Equal(profUsedAt) {
 		t.Fatalf("after explicit upsert: %+v, err=%v", prof, err)
 	}
@@ -351,7 +363,7 @@ func TestContainersMemory(t *testing.T) {
 	if err := database.DeleteMemoryViewerProfile(ctx, chA, 5001); err != nil {
 		t.Fatalf("delete profile: %v", err)
 	}
-	if _, err := database.IncrementMemoryViewerTurnCount(ctx, chA, 5002, "eg_enjoyer"); err != nil {
+	if _, err := database.IncrementMemoryViewerTurnCount(ctx, chA, card2, 5002, "eg_enjoyer"); err != nil {
 		t.Fatal(err)
 	}
 	if err := database.ClearChannelMemory(ctx, chA); err != nil {

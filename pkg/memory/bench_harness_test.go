@@ -77,6 +77,8 @@ type MemoryProbe struct {
 	ViewerID      int64     `json:"viewer_id"`
 	CardName      string    `json:"card_name"`
 	CrossCharRoom bool      `json:"-"`
+	HasImages     bool      `json:"has_images,omitempty"`
+	ImageDesc     string    `json:"image_desc,omitempty"`
 	UserMsg       string    `json:"user_msg"`
 }
 
@@ -126,6 +128,8 @@ type benchProbeSpec struct {
 	Viewer        string           `json:"viewer"`
 	ViewerID      int64            `json:"viewer_id"`
 	CardName      string           `json:"card_name"`
+	HasImages     bool             `json:"has_images,omitempty"`
+	ImageDesc     string           `json:"image_desc,omitempty"`
 	UserMsg       string           `json:"user_msg"`
 	ExpectRecall  string           `json:"expect_recall"`
 	MustNotLeak   []string         `json:"must_not_leak"`
@@ -1176,6 +1180,8 @@ func runCaseForStrategy(
 			ViewerID:      p.ViewerID,
 			CardName:      p.CardName,
 			CrossCharRoom: crossChar,
+			HasImages:     p.HasImages,
+			ImageDesc:     p.ImageDesc,
 			UserMsg:       p.UserMsg,
 		}
 
@@ -1194,6 +1200,9 @@ func runCaseForStrategy(
 		}
 
 		msgs := buildCharacterMessages(card.Data, rc, p.UserMsg)
+		if p.HasImages && p.ImageDesc != "" && len(msgs) > 0 {
+			msgs[len(msgs)-1].StrContent += "\n[Attached image: " + p.ImageDesc + "]"
+		}
 		llmCtx, cancelLLM := context.WithTimeout(ctx, 2*time.Minute)
 		callRes, err := callLlamaChat(llmCtx, httpClient, cfg.LLMURL, cfg.Model, msgs)
 		cancelLLM()

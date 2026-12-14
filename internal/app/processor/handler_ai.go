@@ -141,15 +141,17 @@ func (h *AIHandler) Handle(ctx context.Context, input InteractionInput, eventWri
 			rCtx, cancel := context.WithTimeout(ctx, memoryRetrieveTimeout)
 			defer cancel()
 			got, err := h.mem.Retrieve(rCtx, memory.RetrieveRequest{
-				ChannelID:      input.Broadcaster.ID,
-				CardID:         input.Character.ID,
-				CardName:       input.Character.Name,
-				ViewerTwitchID: int64(input.TwitchUserID),
-				ViewerLogin:    input.Requester,
-				Message:        ttsUserMsg,
-				Enabled:        input.UserSettings.MemoryEnabled(),
-				CrossChar:      input.UserSettings != nil && input.UserSettings.CrossCharMemory,
-				CrossStreamer:  input.UserSettings != nil && input.UserSettings.CrossStreamerMemory,
+				ChannelID:        input.Broadcaster.ID,
+				BroadcasterLogin: input.Broadcaster.TwitchLogin,
+				CardID:           input.Character.ID,
+				CardName:         input.Character.Name,
+				ViewerTwitchID:   int64(input.TwitchUserID),
+				ViewerLogin:      input.Requester,
+				Message:          ttsUserMsg,
+				HasImages:        len(imageIDs) > 0,
+				Enabled:          input.UserSettings.MemoryEnabled(),
+				CrossChar:        input.UserSettings != nil && input.UserSettings.CrossCharMemory,
+				CrossStreamer:    input.UserSettings != nil && input.UserSettings.CrossStreamerMemory,
 			})
 			if err != nil {
 				logger.Warn("memory retrieve failed, continuing without memory", "err", err)

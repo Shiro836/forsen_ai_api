@@ -32,6 +32,27 @@ var (
 	hexSpacedBytesRe = regexp.MustCompile(`(?i)\b(?:0x)?[0-9a-f]{2}(?:\s+(?:0x)?[0-9a-f]{2}){3,}\b`)
 	hexLongTokenRe   = regexp.MustCompile(`(?i)\b(?:0x)?[0-9a-f]{12,}\b`)
 
+	ttsBraceTagRe     = regexp.MustCompile(`\{[^{}]{1,40}\}`)
+	sfxNumBracketRe   = regexp.MustCompile(`\[\d{1,5}\]`)
+	imageSlotTokenRe  = regexp.MustCompile(`(?i)\bimage_\d+\b`)
+	leadingSelectorRe = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_.-]{1,22}):\s+`)
+
+	nonSpeakerPrefixes = map[string]struct{}{
+		"question": {}, "answer": {}, "update": {}, "note": {}, "fyi": {}, "psa": {},
+		"breaking": {}, "reminder": {}, "spoiler": {}, "context": {}, "scenario": {},
+		"hypothetical": {}, "edit": {}, "fact": {}, "rule": {}, "warning": {}, "tip": {},
+		"step": {}, "hint": {}, "bonus": {}, "summary": {}, "example": {}, "tldr": {},
+		"ps": {}, "http": {}, "https": {}, "reason": {}, "plot": {}, "twist": {},
+	}
+
+	imagePastRefRe = regexp.MustCompile(`(?i)\b(again|same|earlier|before|last\s+time|remember|compar(e|ed|ing)|still|update[ds]?|upgrad(e|ed|ing)|instead|previous|yesterday|that\s+other|this\s+new\s+one)\b`)
+
+	metaProfileBulletRes = []*regexp.Regexp{
+		regexp.MustCompile(`(?i)\b(prefix|viewer\s*id|known\s+handle|bracketed|text\s+spam|tts\s+voice|emote\b|character\s+creativity)\b`),
+		regexp.MustCompile(`(?i)^uses\s+['"]?[a-z0-9_.-]+:['"]?\s+`),
+		regexp.MustCompile(`(?i)^engages\s+with\s+.{0,40}\b(persona|commentary|banter|style)\b`),
+	}
+
 	pastClaimRes = []*regexp.Regexp{
 		regexp.MustCompile(`(?i)\bremember\s+(when|that\s+time)\s+(you|we)\b`),
 		regexp.MustCompile(`(?i)\byou\s+(just\s+|earlier\s+|already\s+|yesterday\s+|literally\s+|actually\s+|once\s+|previously\s+|really\s+)?(said|told|promised|agreed|admitted|swore|claimed|mentioned|recommended|gave|owed|called|endorsed|confessed)\b`),
@@ -133,16 +154,65 @@ func IsBinaryOrHex(s string) bool {
 	return false
 }
 
-// SanitizeForMemory collapses character art into "(ascii art)" and trims
-// extreme single-character runs (>= 6 consecutive identical runes -> 3 copies)
-// so visual spam does not bloat stored episodes or router prompts.
+// SanitizeForMemory strips transport syntax (TTS filter/SFX tags, image slot
+// placeholders, leading voice selectors), collapses character art into
+// "(ascii art)", and trims extreme single-character runs (>= 6 identical runes
+// -> 3 copies) so visual or wire noise does not pollute stored episodes or
+// router prompts.
 func SanitizeForMemory(s string) string {
 	if s == "" {
 		return ""
 	}
 	s = artfilter.Detect(s).Mask(s, "(ascii art)")
+	s = ttsBraceTagRe.ReplaceAllString(s, " ")
+	s = sfxNumBracketRe.ReplaceAllString(s, " ")
+	s = imageSlotTokenRe.ReplaceAllString(s, " ")
 	s = collapseCharRuns(s)
+	s = collapseWS(strings.TrimSpace(s))
+	s = stripLeadingSpeakerPrefix(s, "")
 	return collapseWS(strings.TrimSpace(s))
+}
+
+func stripLeadingSpeakerPrefix(s, cardName string) string {
+	t := strings.TrimSpace(s)
+	if t == "" {
+		return ""
+	}
+	if cardName != "" {
+		cn := strings.TrimSpace(cardName)
+		if len(t) > len(cn)+1 && strings.EqualFold(t[:len(cn)], cn) && t[len(cn)] == ':' {
+			rest := strings.TrimSpace(t[len(cn)+1:])
+			if rest != "" {
+				return rest
+			}
+		}
+	}
+	if m := leadingSelectorRe.FindStringSubmatchIndex(t); m != nil {
+		label := strings.ToLower(t[m[2]:m[3]])
+		if _, keep := nonSpeakerPrefixes[label]; !keep {
+			rest := strings.TrimSpace(t[m[1]:])
+			if rest != "" {
+				return rest
+			}
+		}
+	}
+	return t
+}
+
+func hasImagePastReference(msg string) bool {
+	if LooksLikePastClaim(msg) || HasContinuationCue(msg) || hasExplicitSelfProfileCue(msg) {
+		return true
+	}
+	return imagePastRefRe.MatchString(msg)
+}
+
+func isMetaProfileBullet(bullet string) bool {
+	for _, re := range metaProfileBulletRes {
+		if re.MatchString(bullet) {
+			return true
+		}
+	}
+	return false
 }
 
 func collapseCharRuns(s string) string {
@@ -498,10 +568,10 @@ func cleanRecord(req RecordRequest) (userMsg, aiReply, filteredUser, filteredAI,
 		return "", "", "", "", "", false
 	}
 
-	userMsg = SanitizeForMemory(rawUser)
-	aiReply = SanitizeForMemory(rawAI)
-	filteredUser = SanitizeForMemory(rawFilteredUser)
-	filteredAI = SanitizeForMemory(rawFilteredAI)
+	userMsg = stripLeadingSpeakerPrefix(SanitizeForMemory(rawUser), req.CardName)
+	aiReply = stripLeadingSpeakerPrefix(SanitizeForMemory(rawAI), req.CardName)
+	filteredUser = stripLeadingSpeakerPrefix(SanitizeForMemory(rawFilteredUser), req.CardName)
+	filteredAI = stripLeadingSpeakerPrefix(SanitizeForMemory(rawFilteredAI), req.CardName)
 
 	if userMsg == "" && aiReply == "" {
 		return "", "", "", "", "", false

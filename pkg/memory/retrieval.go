@@ -16,71 +16,47 @@ import (
 const (
 	maxUserChars        = 320
 	maxAIChars          = 360
+	crossCharAIMaxChars = 280
 	maxImageChars       = 200
 	maxNotesChars       = 2400
 	activeSelectWindow  = 20 * time.Minute
 	activeThreadGap     = 15 * time.Minute
 	activeSlateWindow   = 25 * time.Minute
 	cooldownWindow      = 10 * time.Minute
-	maxSlateSize        = 12
+	echoWindow          = 25 * time.Minute
+	echoRecentCount     = 6
+	echoClusterCos      = 0.64
+	mmrLambda           = 0.72
+	maxSlateSize        = 8
 	maxSelectedEpisodes = 3
 )
 
-var (
-	lexStopwords = map[string]struct{}{
-		"the": {}, "and": {}, "for": {}, "are": {}, "but": {}, "not": {}, "you": {}, "all": {},
-		"can": {}, "had": {}, "her": {}, "was": {}, "one": {}, "our": {}, "out": {}, "has": {},
-		"his": {}, "how": {}, "its": {}, "may": {}, "now": {}, "see": {}, "way": {}, "who": {},
-		"did": {}, "get": {}, "let": {}, "say": {}, "she": {}, "too": {}, "use": {}, "with": {},
-		"that": {}, "this": {}, "have": {}, "from": {}, "they": {}, "will": {}, "what": {},
-		"when": {}, "your": {}, "more": {}, "been": {}, "some": {}, "them": {}, "than": {},
-		"into": {}, "just": {}, "like": {}, "over": {}, "such": {}, "only": {}, "then": {},
-		"very": {}, "about": {}, "would": {}, "there": {}, "their": {}, "could": {}, "should": {},
-		"think": {}, "know": {}, "want": {}, "does": {}, "dont": {}, "didnt": {}, "youre": {},
-		"whats": {}, "really": {}, "still": {}, "going": {}, "gonna": {}, "here": {}, "were": {},
-		"что": {}, "как": {}, "это": {}, "так": {}, "его": {}, "она": {}, "они": {}, "мне": {},
-		"тебе": {}, "меня": {}, "тебя": {}, "тут": {}, "там": {}, "уже": {}, "еще": {}, "ещё": {},
-		"для": {}, "или": {}, "при": {}, "про": {}, "под": {}, "над": {}, "без": {}, "если": {},
-		"было": {}, "быть": {}, "есть": {}, "были": {}, "будет": {}, "просто": {}, "очень": {},
-	}
-
-	roomStopwords = map[string]struct{}{
-		"about": {}, "after": {}, "again": {}, "alright": {}, "always": {}, "because": {},
-		"before": {}, "being": {}, "could": {}, "didnt": {}, "dont": {}, "doing": {},
-		"every": {}, "favorite": {}, "first": {}, "from": {}, "going": {}, "gonna": {},
-		"have": {}, "heard": {}, "here": {}, "just": {}, "know": {}, "like": {}, "literally": {},
-		"make": {}, "more": {}, "never": {}, "only": {}, "other": {}, "people": {}, "question": {},
-		"quick": {}, "really": {}, "remind": {}, "right": {}, "running": {}, "said": {},
-		"should": {}, "some": {}, "something": {}, "someone": {}, "still": {}, "tell": {},
-		"that": {}, "their": {}, "them": {}, "then": {}, "there": {}, "they": {}, "think": {},
-		"this": {}, "today": {}, "told": {}, "what": {}, "whats": {}, "when": {}, "where": {},
-		"which": {}, "while": {}, "will": {}, "with": {}, "would": {}, "your": {}, "youre": {},
-	}
-)
-
 type scoredCandidate struct {
-	ep            Episode
-	slateID       int
-	userText      string
-	aiText        string
-	fullText      string
-	lexTokens     map[string]int
-	lexDocLen     int
-	trigrams      map[string]struct{}
-	sameViewer    bool
-	sameCard      bool
-	sameChannel   bool
-	age           time.Duration
-	denseCos      float64
-	bm25          float64
-	triScore      float64
-	lexScore      float64
-	lexHits       int
-	rrf           float64
-	timeWeight    float64
-	cooldown      bool
-	reReferenced  bool
-	combinedScore float64
+	ep                Episode
+	slateID           int
+	userText          string
+	aiText            string
+	fullText          string
+	lexTokens         map[string]int
+	lexDocLen         int
+	trigrams          map[string]struct{}
+	sameViewer        bool
+	sameCard          bool
+	sameChannel       bool
+	age               time.Duration
+	denseCos          float64
+	bm25              float64
+	triScore          float64
+	lexScore          float64
+	specificHits      int
+	specificIDF       float64
+	rrf               float64
+	timeWeight        float64
+	cooldown          bool
+	inhibitSim        float64
+	semanticInhibited bool
+	reReferenced      bool
+	combinedScore     float64
 }
 
 func isSameCard(ep Episode, req RetrieveRequest) bool {
@@ -132,21 +108,7 @@ func lexTokenize(s string) ([]string, map[string]int) {
 	var toks []string
 	tf := make(map[string]int, len(fields))
 	for _, f := range fields {
-		runes := []rune(f)
-		if len(runes) < 2 {
-			continue
-		}
-		hasDigit := false
-		for _, r := range runes {
-			if unicode.IsDigit(r) {
-				hasDigit = true
-				break
-			}
-		}
-		if len(runes) == 2 && !hasDigit && f != "cs" && f != "iq" && f != "gg" && f != "hp" && f != "uk" && f != "us" && f != "eu" && f != "ru" {
-			continue
-		}
-		if _, stop := lexStopwords[f]; stop {
+		if len([]rune(f)) < 2 {
 			continue
 		}
 		toks = append(toks, f)
@@ -183,33 +145,146 @@ func trigramContainment(queryTri, docTri map[string]struct{}) float64 {
 	return float64(hits) / float64(len(queryTri))
 }
 
-func meaningfulTokens(msg, cardName string) map[string]struct{} {
-	cardWords := make(map[string]struct{})
-	for _, w := range strings.Fields(NormalizeForDedup(cardName)) {
-		cardWords[w] = struct{}{}
-	}
+// metadataIdentityTokens extracts tokens from the speaking character name and
+// broadcaster login metadata fields so small cold-start channels (< 4 episodes,
+// before corpus DF suppresses them automatically) do not mistake the room's
+// own name for a rare topic match.
+func metadataIdentityTokens(cardName, broadcasterLogin string) map[string]struct{} {
 	out := make(map[string]struct{})
-	for _, w := range strings.Fields(NormalizeForDedup(msg)) {
-		if len([]rune(w)) < 4 {
+	for _, src := range []string{cardName, broadcasterLogin} {
+		raw := strings.ToLower(strings.TrimSpace(src))
+		if raw == "" {
 			continue
 		}
-		if _, stop := roomStopwords[w]; stop {
-			continue
+		for _, w := range strings.Fields(NormalizeForDedup(raw)) {
+			if len([]rune(w)) >= 2 {
+				out[w] = struct{}{}
+			}
 		}
-		if _, isCard := cardWords[w]; isCard {
-			continue
+		for _, part := range strings.FieldsFunc(raw, func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+		}) {
+			if len([]rune(part)) >= 3 {
+				out[part] = struct{}{}
+			}
 		}
-		out[w] = struct{}{}
 	}
 	return out
 }
 
-func sharesMeaningfulToken(queryTokens map[string]struct{}, text string) bool {
-	if len(queryTokens) == 0 {
+// isCorpusSpecific reports whether token tok is informative in the channel's
+// live corpus (low document frequency across any script, excluding room/card
+// identity metadata).
+func isCorpusSpecific(tok string, docFreq int, nDocs float64, meta map[string]struct{}) bool {
+	if len([]rune(tok)) < 3 {
 		return false
 	}
-	for _, w := range strings.Fields(NormalizeForDedup(text)) {
-		if _, ok := queryTokens[w]; ok {
+	if _, isMeta := meta[tok]; isMeta {
+		return false
+	}
+	if nDocs >= 4 {
+		return float64(docFreq)/nDocs < 0.40
+	}
+	if nDocs >= 2 {
+		return float64(docFreq) < nDocs && len([]rune(tok)) >= 4
+	}
+	return len([]rune(tok)) >= 4
+}
+
+// collectInhibitionVectors gathers embeddings of recently surfaced episodes
+// (within cooldownWindow) and recently echoed room clusters (>= 2 recent
+// channel episodes from different cards or different viewers within echoWindow
+// whose embeddings have cosine >= echoClusterCos). Requiring cross-card or
+// cross-viewer repetition ensures a single viewer's active multi-turn dialogue
+// with one character is never mistaken for a room echo chamber.
+func collectInhibitionVectors(candidates []Episode, req RetrieveRequest, now time.Time) [][]float32 {
+	var recent []Episode
+	var inhibit [][]float32
+	seenID := make(map[uuid.UUID]bool)
+
+	for _, ep := range candidates {
+		if ep.ChannelID != req.ChannelID || len(ep.Embedding) == 0 {
+			continue
+		}
+		if ep.LastUsedAt != nil && !now.IsZero() && now.Sub(*ep.LastUsedAt) < cooldownWindow {
+			inhibit = append(inhibit, ep.Embedding)
+			seenID[ep.ID] = true
+		}
+		if !now.IsZero() && !ep.CreatedAt.IsZero() {
+			age := now.Sub(ep.CreatedAt)
+			if age >= 0 && age <= echoWindow {
+				recent = append(recent, ep)
+			}
+		}
+	}
+
+	sort.Slice(recent, func(i, j int) bool { return recent[i].CreatedAt.After(recent[j].CreatedAt) })
+	if len(recent) > echoRecentCount {
+		recent = recent[:echoRecentCount]
+	}
+
+	sameSpeakerCard := func(a, b Episode) bool {
+		sameV := a.ViewerTwitchID > 0 && a.ViewerTwitchID == b.ViewerTwitchID
+		sameC := normKey(a.CardName) != "" && normKey(a.CardName) == normKey(b.CardName)
+		if a.CardID != nil && b.CardID != nil && *a.CardID != uuid.Nil && *b.CardID != uuid.Nil {
+			sameC = *a.CardID == *b.CardID
+		}
+		return sameV && sameC
+	}
+
+	for i := 0; i < len(recent); i++ {
+		if seenID[recent[i].ID] {
+			continue
+		}
+		for j := 0; j < len(recent); j++ {
+			if i == j || sameSpeakerCard(recent[i], recent[j]) {
+				continue
+			}
+			if CosineSim(recent[i].Embedding, recent[j].Embedding) >= echoClusterCos {
+				inhibit = append(inhibit, recent[i].Embedding)
+				seenID[recent[i].ID] = true
+				break
+			}
+		}
+	}
+	return inhibit
+}
+
+func maxCosineToSet(vec []float32, set [][]float32) float64 {
+	if len(vec) == 0 || len(set) == 0 {
+		return 0
+	}
+	best := 0.0
+	for _, other := range set {
+		if s := CosineSim(vec, other); s > best {
+			best = s
+		}
+	}
+	return best
+}
+
+func profileMatchesMessage(msg, cardName, broadcasterLogin string, profile []string, df map[string]int, nDocs float64) bool {
+	if len(profile) == 0 {
+		return false
+	}
+	meta := metadataIdentityTokens(cardName, broadcasterLogin)
+	qToks, _ := lexTokenize(SanitizeForMemory(msg))
+	if len(qToks) == 0 {
+		return false
+	}
+	profToks := make(map[string]struct{})
+	for _, bullet := range profile {
+		for _, t := range strings.Fields(NormalizeForDedup(bullet)) {
+			if len([]rune(t)) >= 3 {
+				profToks[t] = struct{}{}
+			}
+		}
+	}
+	for _, qt := range qToks {
+		if !isCorpusSpecific(qt, df[qt], nDocs, meta) {
+			continue
+		}
+		if _, ok := profToks[qt]; ok {
 			return true
 		}
 	}
@@ -234,14 +309,16 @@ func fadeMemTimeWeight(now, ts time.Time, importance float64) float64 {
 	return 0.35 + 0.65*(fast+slow)
 }
 
-func scoreCandidates(candidates []Episode, req RetrieveRequest, now time.Time, queryVec []float32) []*scoredCandidate {
+func scoreCandidates(candidates []Episode, req RetrieveRequest, now time.Time, queryVec []float32) ([]*scoredCandidate, map[string]int, [][]float32) {
 	if len(candidates) == 0 {
-		return nil
+		return nil, nil, nil
 	}
 
-	qToks, _ := lexTokenize(req.Message)
-	qTri := extractCharTrigrams(req.Message)
-	qMeaningful := meaningfulTokens(req.Message, req.CardName)
+	sanitizedMsg := SanitizeForMemory(req.Message)
+	qToks, _ := lexTokenize(sanitizedMsg)
+	qTri := extractCharTrigrams(sanitizedMsg)
+	meta := metadataIdentityTokens(req.CardName, req.BroadcasterLogin)
+	inhibitVecs := collectInhibitionVectors(candidates, req, now)
 
 	prepared := make([]*scoredCandidate, 0, len(candidates))
 	df := make(map[string]int, len(qToks))
@@ -272,10 +349,8 @@ func scoreCandidates(candidates []Episode, req RetrieveRequest, now time.Time, q
 		full := episodeFullText(ep, userText, aiText)
 		toks, tf := lexTokenize(full)
 		totalLen += len(toks)
-		for _, qt := range qToks {
-			if tf[qt] > 0 {
-				df[qt]++
-			}
+		for tok := range tf {
+			df[tok]++
 		}
 		if len(ep.Embedding) > 0 {
 			hasAnyEmbedding = true
@@ -304,7 +379,7 @@ func scoreCandidates(candidates []Episode, req RetrieveRequest, now time.Time, q
 		})
 	}
 	if len(prepared) == 0 {
-		return nil
+		return nil, df, inhibitVecs
 	}
 
 	useEmbeddings := len(queryVec) > 0 && hasAnyEmbedding
@@ -319,8 +394,8 @@ func scoreCandidates(candidates []Episode, req RetrieveRequest, now time.Time, q
 			c.denseCos = CosineSim(queryVec, c.ep.Embedding)
 		}
 
-		var bm25 float64
-		lexHits := 0
+		var bm25, specificIDF float64
+		specificHits := 0
 		const k1, b = 1.2, 0.75
 		seenQ := make(map[string]struct{}, len(qToks))
 		for _, qt := range qToks {
@@ -332,9 +407,13 @@ func scoreCandidates(candidates []Episode, req RetrieveRequest, now time.Time, q
 			if tf == 0 {
 				continue
 			}
-			lexHits++
-			docFreq := float64(df[qt])
-			idf := math.Log((nDocs-docFreq+0.5)/(docFreq+0.5) + 1.0)
+			docFreq := df[qt]
+			if !isCorpusSpecific(qt, docFreq, nDocs, meta) {
+				continue
+			}
+			idf := math.Log((nDocs-float64(docFreq)+0.5)/(float64(docFreq)+0.5) + 1.0)
+			specificHits++
+			specificIDF += idf
 			bm25 += idf * (tf * (k1 + 1)) / (tf + k1*(1-b+b*float64(c.lexDocLen)/avgDL))
 		}
 		tri := trigramContainment(qTri, c.trigrams)
@@ -343,22 +422,34 @@ func scoreCandidates(candidates []Episode, req RetrieveRequest, now time.Time, q
 			lexScore += 2.5 * tri
 		}
 
-		meaningfulMatch := sharesMeaningfulToken(qMeaningful, c.fullText)
 		onCooldown := c.ep.LastUsedAt != nil && !now.IsZero() && now.Sub(*c.ep.LastUsedAt) < cooldownWindow
+		isActiveThreadTurn := c.sameChannel && c.sameViewer && c.sameCard && c.age <= activeSelectWindow
+		var inhibitSim float64
+		var semInhibited bool
+		if !isActiveThreadTurn && useEmbeddings && len(c.ep.Embedding) > 0 && len(inhibitVecs) > 0 {
+			inhibitSim = maxCosineToSet(c.ep.Embedding, inhibitVecs)
+			semInhibited = inhibitSim >= echoClusterCos
+		}
 
 		var reRef bool
 		if useEmbeddings {
-			reRef = (meaningfulMatch && (c.denseCos >= 0.48 || lexHits >= 2)) || c.denseCos >= 0.68
+			// User-initiated callback bypass: requires strong direct query alignment
+			// or multiple corpus-specific (low-DF) token matches, never generic
+			// channel chatter or streamer-name overlap.
+			reRef = (c.denseCos >= 0.64 && specificHits >= 1) || (specificHits >= 2 && c.denseCos >= 0.48)
 		} else {
-			reRef = (meaningfulMatch && (lexHits >= 1 || tri >= 0.25)) || bm25 >= 2.5 || tri >= 0.45
+			reRef = specificHits >= 2 || (specificHits >= 1 && (specificIDF >= 1.5 || tri >= 0.25))
 		}
 
 		c.bm25 = bm25
 		c.triScore = tri
 		c.lexScore = lexScore
-		c.lexHits = lexHits
+		c.specificHits = specificHits
+		c.specificIDF = specificIDF
 		c.timeWeight = fadeMemTimeWeight(now, c.ep.CreatedAt, c.ep.Importance)
 		c.cooldown = onCooldown
+		c.inhibitSim = inhibitSim
+		c.semanticInhibited = semInhibited
 		c.reReferenced = reRef
 	}
 
@@ -414,7 +505,7 @@ func scoreCandidates(candidates []Episode, req RetrieveRequest, now time.Time, q
 
 	for _, c := range prepared {
 		cdFactor := 1.0
-		if c.cooldown && !c.reReferenced {
+		if (c.cooldown || c.semanticInhibited) && !c.reReferenced {
 			cdFactor = 0.05
 		}
 		viewerBoost := 1.0
@@ -423,27 +514,56 @@ func scoreCandidates(candidates []Episode, req RetrieveRequest, now time.Time, q
 		}
 		c.combinedScore = c.rrf * c.timeWeight * cdFactor * viewerBoost
 	}
-	return prepared
+	return prepared, df, inhibitVecs
 }
 
-func selectSlate(all []*scoredCandidate, req RetrieveRequest, maxSlate int) []*scoredCandidate {
+func selectSlate(all []*scoredCandidate, req RetrieveRequest, inhibitVecs [][]float32, maxSlate int) []*scoredCandidate {
 	if len(all) == 0 || maxSlate <= 0 {
+		return nil
+	}
+
+	contCue := HasContinuationCue(req.Message)
+
+	// Hard inhibition-of-return gate: exclude cooled-down or semantically
+	// echo-clustered episodes before the router sees them unless the user
+	// explicitly re-referenced them or is continuing an active same-card thread.
+	eligible := make([]*scoredCandidate, 0, len(all))
+	for _, c := range all {
+		if (c.cooldown || c.semanticInhibited) && !c.reReferenced {
+			isActiveCont := c.sameChannel && c.sameViewer && c.sameCard && c.age <= activeSelectWindow && contCue
+			if !isActiveCont {
+				continue
+			}
+		}
+		// Prevent immediate (<5m) cross-viewer verbatim cloning when the new
+		// viewer did not target the previous viewer's specific topic.
+		if !c.sameViewer && c.sameCard && c.age <= 5*time.Minute && !c.reReferenced && c.specificHits == 0 {
+			continue
+		}
+		eligible = append(eligible, c)
+	}
+	if len(eligible) == 0 {
 		return nil
 	}
 
 	chosen := make([]*scoredCandidate, 0, maxSlate)
 	used := make(map[uuid.UUID]bool, maxSlate)
+	pickedVecs := make([][]float32, 0, maxSlate+len(inhibitVecs))
+	pickedVecs = append(pickedVecs, inhibitVecs...)
 	addCand := func(c *scoredCandidate) {
 		if len(chosen) >= maxSlate || used[c.ep.ID] {
 			return
 		}
 		chosen = append(chosen, c)
 		used[c.ep.ID] = true
+		if len(c.ep.Embedding) > 0 {
+			pickedVecs = append(pickedVecs, c.ep.Embedding)
+		}
 	}
 
 	// Anchor active same-viewer + same-card turns (<25m) for thread cohesion.
 	var activeViewer []*scoredCandidate
-	for _, c := range all {
+	for _, c := range eligible {
 		if c.sameChannel && c.sameViewer && c.sameCard && c.age <= activeSlateWindow {
 			activeViewer = append(activeViewer, c)
 		}
@@ -456,7 +576,7 @@ func selectSlate(all []*scoredCandidate, req RetrieveRequest, maxSlate int) []*s
 	// Anchor up to 2 most-recent remaining same-viewer turns so multi-day bits
 	// remain visible even when a new turn uses fresh wording.
 	var recentSameViewer []*scoredCandidate
-	for _, c := range all {
+	for _, c := range eligible {
 		if !used[c.ep.ID] && c.sameViewer {
 			recentSameViewer = append(recentSameViewer, c)
 		}
@@ -468,7 +588,7 @@ func selectSlate(all []*scoredCandidate, req RetrieveRequest, maxSlate int) []*s
 
 	if req.CrossChar {
 		var recentRoom []*scoredCandidate
-		for _, c := range all {
+		for _, c := range eligible {
 			if !used[c.ep.ID] && !c.sameViewer && c.age <= 30*time.Minute {
 				recentRoom = append(recentRoom, c)
 			}
@@ -481,7 +601,7 @@ func selectSlate(all []*scoredCandidate, req RetrieveRequest, maxSlate int) []*s
 
 	var olderViewer []*scoredCandidate
 	var roomPool []*scoredCandidate
-	for _, c := range all {
+	for _, c := range eligible {
 		if used[c.ep.ID] {
 			continue
 		}
@@ -492,18 +612,43 @@ func selectSlate(all []*scoredCandidate, req RetrieveRequest, maxSlate int) []*s
 		}
 	}
 
-	rankFn := func(list []*scoredCandidate) {
-		sort.Slice(list, func(i, j int) bool {
-			si := list[i].rrf * list[i].timeWeight
-			sj := list[j].rrf * list[j].timeWeight
-			if si != sj {
-				return si > sj
+	// Sequence-Aware MMR selection over remaining pools anchored on S_picked U S_inhibit.
+	pickMMR := func(pool []*scoredCandidate, quota int) {
+		if len(pool) == 0 || quota <= 0 || len(chosen) >= maxSlate {
+			return
+		}
+		maxRel := 0.0
+		for _, c := range pool {
+			if rel := c.rrf * c.timeWeight; rel > maxRel {
+				maxRel = rel
 			}
-			return list[i].ep.CreatedAt.After(list[j].ep.CreatedAt)
-		})
+		}
+		if maxRel <= 0 {
+			maxRel = 1.0
+		}
+		picked := 0
+		for picked < quota && len(chosen) < maxSlate {
+			bestIdx := -1
+			bestScore := math.Inf(-1)
+			for i, c := range pool {
+				if used[c.ep.ID] {
+					continue
+				}
+				normRel := (c.rrf * c.timeWeight) / maxRel
+				red := maxCosineToSet(c.ep.Embedding, pickedVecs)
+				score := mmrLambda*normRel - (1.0-mmrLambda)*red
+				if score > bestScore || (score == bestScore && bestIdx >= 0 && c.ep.CreatedAt.After(pool[bestIdx].ep.CreatedAt)) {
+					bestScore = score
+					bestIdx = i
+				}
+			}
+			if bestIdx < 0 {
+				break
+			}
+			addCand(pool[bestIdx])
+			picked++
+		}
 	}
-	rankFn(olderViewer)
-	rankFn(roomPool)
 
 	roomQuota := 2
 	if req.CrossChar {
@@ -515,24 +660,10 @@ func selectSlate(all []*scoredCandidate, req RetrieveRequest, maxSlate int) []*s
 		viewerQuota = 0
 	}
 
-	for i := 0; i < len(olderViewer) && i < viewerQuota && len(chosen) < maxSlate; i++ {
-		addCand(olderViewer[i])
-	}
-	for i := 0; i < len(roomPool) && i < roomQuota && len(chosen) < maxSlate; i++ {
-		addCand(roomPool[i])
-	}
-	for _, c := range olderViewer {
-		if len(chosen) >= maxSlate {
-			break
-		}
-		addCand(c)
-	}
-	for _, c := range roomPool {
-		if len(chosen) >= maxSlate {
-			break
-		}
-		addCand(c)
-	}
+	pickMMR(olderViewer, viewerQuota)
+	pickMMR(roomPool, roomQuota)
+	pickMMR(olderViewer, maxSlate-len(chosen))
+	pickMMR(roomPool, maxSlate-len(chosen))
 
 	sort.Slice(chosen, func(i, j int) bool { return chosen[i].ep.CreatedAt.Before(chosen[j].ep.CreatedAt) })
 	for i, c := range chosen {
@@ -767,7 +898,7 @@ func formatAge(now, ts time.Time, lang string) string {
 	}
 }
 
-func formatEpisodeLine(ep Episode, forChannelID uuid.UUID, now time.Time, lang string) string {
+func formatEpisodeLine(ep Episode, req RetrieveRequest, now time.Time, lang string) string {
 	age := formatAge(now, ep.CreatedAt, lang)
 	viewer := strings.TrimSpace(ep.ViewerLogin)
 	if ep.ViewerTwitchID == 0 || viewer == "" {
@@ -782,7 +913,13 @@ func formatEpisodeLine(ep Episode, forChannelID uuid.UUID, now time.Time, lang s
 			viewer = "another viewer"
 		}
 	}
-	userText, aiText := ep.effectiveTexts(forChannelID)
+	userText, aiText := ep.effectiveTexts(req.ChannelID)
+	userText = stripLeadingSpeakerPrefix(SanitizeForMemory(userText), ep.CardName)
+	aiText = stripLeadingSpeakerPrefix(SanitizeForMemory(aiText), ep.CardName)
+	aiCap := maxAIChars
+	if !isSameCard(ep, req) {
+		aiCap = crossCharAIMaxChars
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "- (%s, %s) %s: %s", age, ep.CardName, viewer, truncateChars(userText, maxUserChars))
 	if ep.ImageDesc != "" {
@@ -798,7 +935,7 @@ func formatEpisodeLine(ep Episode, forChannelID uuid.UUID, now time.Time, lang s
 		}
 	}
 	if aiText != "" {
-		fmt.Fprintf(&b, " -> %s: %s", ep.CardName, truncateChars(aiText, maxAIChars))
+		fmt.Fprintf(&b, " -> %s: %s", ep.CardName, truncateChars(aiText, aiCap))
 	}
 	b.WriteByte('\n')
 	return b.String()
@@ -854,26 +991,6 @@ func formatFinalUserMessage(req RetrieveRequest, lang string) string {
 	}
 }
 
-func sanitizeCueForLang(cue, lang string) string {
-	cue = truncateChars(collapseWS(strings.TrimSpace(cue)), 180)
-	if cue == "" || IsInjection(cue) || IsBinaryOrHex(cue) {
-		return ""
-	}
-	if lang == "ru" && cyrillicRatio(cue) < 0.30 {
-		return ""
-	}
-	if lang == "pl" && DetectLang(cue) != "pl" {
-		return ""
-	}
-	if lang == "ar" && arabicRatio(cue) < 0.30 {
-		return ""
-	}
-	if lang == "non_latin" && nonLatinRatio(cue) < 0.30 {
-		return ""
-	}
-	return cue
-}
-
 // FormatContext builds the final ExtraTurns and UserMessage payload with
 // localized headers, raw effective episode text, distilled viewer profile,
 // and optional unverified-past-claim contrast.
@@ -883,18 +1000,16 @@ func FormatContext(
 	activeTurns []Episode,
 	noteEntries []Episode,
 	viewerProfile []string,
-	briefCue string,
 	refuteUnverified bool,
 ) Context {
 	lang := DetectLang(req.Message)
 	cleanFinalUser := formatFinalUserMessage(req, lang)
-	cue := sanitizeCueForLang(briefCue, lang)
 
 	if req.ViewerTwitchID == 0 {
 		viewerProfile = nil
 	}
 
-	if len(activeTurns) == 0 && len(noteEntries) == 0 && len(viewerProfile) == 0 && cue == "" && !refuteUnverified {
+	if len(activeTurns) == 0 && len(noteEntries) == 0 && len(viewerProfile) == 0 && !refuteUnverified {
 		return Context{UserMessage: cleanFinalUser}
 	}
 
@@ -917,9 +1032,6 @@ func FormatContext(
 			default:
 				nb.WriteString("[Memory check: You have NO verified record of saying or doing what the viewer is claiming on this stream. Call out or dismiss the false claim in character instead of agreeing or inventing fake past conversations.]")
 			}
-			if cue != "" {
-				fmt.Fprintf(&nb, "\n%s", cue)
-			}
 		} else {
 			switch lang {
 			case "ru":
@@ -934,10 +1046,7 @@ func FormatContext(
 				nb.WriteString("[Memory check: You have NO verified record of what the viewer claims you said or did — dismiss or call out the false claim in character instead of agreeing or inventing fake past events.\nWhat you ACTUALLY discussed recently:\n")
 			}
 			for _, ep := range noteEntries {
-				nb.WriteString(formatEpisodeLine(ep, req.ChannelID, now, lang))
-			}
-			if cue != "" {
-				fmt.Fprintf(&nb, "%s\n", cue)
+				nb.WriteString(formatEpisodeLine(ep, req, now, lang))
 			}
 			switch lang {
 			case "ru":
@@ -953,7 +1062,7 @@ func FormatContext(
 			}
 		}
 		notesBlock = strings.TrimRight(nb.String(), "\n")
-	} else if len(noteEntries) > 0 || len(viewerProfile) > 0 || cue != "" {
+	} else if len(noteEntries) > 0 || len(viewerProfile) > 0 {
 		var nb strings.Builder
 		switch lang {
 		case "ru":
@@ -986,7 +1095,7 @@ func FormatContext(
 			budget := maxNotesChars - nb.Len()
 			var keptLines []string
 			for i := len(noteEntries) - 1; i >= 0; i-- {
-				line := formatEpisodeLine(noteEntries[i], req.ChannelID, now, lang)
+				line := formatEpisodeLine(noteEntries[i], req, now, lang)
 				if len(line) > budget && len(keptLines) > 0 {
 					continue
 				}
@@ -997,25 +1106,14 @@ func FormatContext(
 				nb.WriteString(keptLines[i])
 			}
 		}
-
-		if cue != "" {
-			switch lang {
-			case "ru":
-				fmt.Fprintf(&nb, "Заметка: %s\n", cue)
-			case "pl":
-				fmt.Fprintf(&nb, "Wskazówka: %s\n", cue)
-			case "ar":
-				fmt.Fprintf(&nb, "ملاحظة: %s\n", cue)
-			default:
-				fmt.Fprintf(&nb, "Note: %s\n", cue)
-			}
-		}
 		notesBlock = strings.TrimRight(nb.String(), "\n")
 	}
 
 	var extraTurns []llm.Message
 	for _, ep := range activeTurns {
 		userText, aiText := ep.effectiveTexts(req.ChannelID)
+		userText = stripLeadingSpeakerPrefix(SanitizeForMemory(userText), ep.CardName)
+		aiText = stripLeadingSpeakerPrefix(SanitizeForMemory(aiText), ep.CardName)
 		if aiText == "" {
 			continue
 		}

@@ -55,6 +55,7 @@ func (e Episode) effectiveTexts(forChannelID uuid.UUID) (userText, aiText string
 // viewer within a channel.
 type ViewerProfile struct {
 	ChannelID      uuid.UUID
+	CardID         uuid.UUID
 	ViewerTwitchID int64
 	ViewerLogin    string
 	Facts          []string
@@ -78,12 +79,12 @@ type Store interface {
 	InsertEpisode(ctx context.Context, ep Episode) (uuid.UUID, error)
 	ListCandidates(ctx context.Context, filter QueryFilter) ([]Episode, error)
 	ListRecentChannelEpisodes(ctx context.Context, channelID uuid.UUID, limit int) ([]Episode, error)
-	ListViewerEpisodes(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, limit int) ([]Episode, error)
+	ListViewerEpisodes(ctx context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, limit int) ([]Episode, error)
 	TouchEpisodes(ctx context.Context, ids []uuid.UUID, usedAt time.Time) error
 	PruneChannelEpisodes(ctx context.Context, channelID uuid.UUID, keep int) error
-	GetViewerProfile(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64) (*ViewerProfile, error)
-	TouchViewerProfile(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, usedAt time.Time) error
-	IncrementViewerTurnCount(ctx context.Context, channelID uuid.UUID, viewerTwitchID int64, viewerLogin string) (int, error)
+	GetViewerProfile(ctx context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, crossChar bool) (*ViewerProfile, error)
+	TouchViewerProfile(ctx context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, crossChar bool, usedAt time.Time) error
+	IncrementViewerTurnCount(ctx context.Context, channelID, cardID uuid.UUID, viewerTwitchID int64, viewerLogin string) (int, error)
 	UpsertViewerProfile(ctx context.Context, profile ViewerProfile) error
 }
 
@@ -95,16 +96,18 @@ type GuidedClient interface {
 
 // RetrieveRequest describes the incoming viewer turn requesting memory context.
 type RetrieveRequest struct {
-	ChannelID      uuid.UUID
-	CardID         uuid.UUID
-	CardName       string
-	CastNames      []string
-	ViewerTwitchID int64
-	ViewerLogin    string
-	Message        string
-	Enabled        bool
-	CrossChar      bool
-	CrossStreamer  bool
+	ChannelID        uuid.UUID
+	BroadcasterLogin string
+	CardID           uuid.UUID
+	CardName         string
+	CastNames        []string
+	ViewerTwitchID   int64
+	ViewerLogin      string
+	Message          string
+	HasImages        bool
+	Enabled          bool
+	CrossChar        bool
+	CrossStreamer    bool
 }
 
 // Context is the formatted memory payload to append after card MessageExamples
