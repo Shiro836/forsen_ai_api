@@ -94,17 +94,52 @@ func (c *Client) NewParams(messages []openai.ChatCompletionMessageParamUnion, te
 func (c *Client) convertMessages(messages []llm.Message, extra int) []openai.ChatCompletionMessageParamUnion {
 	out := make([]openai.ChatCompletionMessageParamUnion, 0, len(messages)+extra)
 	for _, m := range messages {
-		text := flattenText(m)
 		switch m.Role {
 		case "system":
-			out = append(out, openai.SystemMessage(text))
+			out = append(out, openai.SystemMessage(flattenText(m)))
 		case "assistant":
-			out = append(out, openai.AssistantMessage(text))
+			out = append(out, openai.AssistantMessage(flattenText(m)))
 		default:
-			out = append(out, openai.UserMessage(text))
+			if parts := userContentParts(m); len(parts) > 0 {
+				out = append(out, openai.UserMessage(parts))
+			} else {
+				out = append(out, openai.UserMessage(flattenText(m)))
+			}
 		}
 	}
 	return out
+}
+
+func userContentParts(m llm.Message) []openai.ChatCompletionContentPartUnionParam {
+	hasImage := false
+	for _, c := range m.Content {
+		if c.Type == "image_url" && c.ImageURL != nil && c.ImageURL.URL != "" {
+			hasImage = true
+			break
+		}
+	}
+	if !hasImage {
+		return nil
+	}
+	parts := make([]openai.ChatCompletionContentPartUnionParam, 0, len(m.Content))
+	if m.StrContent != "" {
+		parts = append(parts, openai.TextContentPart(m.StrContent))
+	}
+	for _, c := range m.Content {
+		switch c.Type {
+		case "text":
+			if c.Text != "" {
+				parts = append(parts, openai.TextContentPart(c.Text))
+			}
+		case "image_url":
+			if c.ImageURL != nil && c.ImageURL.URL != "" {
+				parts = append(parts, openai.ImageContentPart(openai.ChatCompletionContentPartImageImageURLParam{
+					URL: c.ImageURL.URL,
+				}))
+			}
+		}
+	}
+	return parts
 }
 
 func flattenText(m llm.Message) string {
@@ -182,7 +217,7 @@ func (c *Client) Ask(ctx context.Context, messages []llm.Message, temperature fl
 // applied through reqOpts (the deepseek thinking switch) are not part of the
 // recorded body.
 func (c *Client) complete(ctx context.Context, params openai.ChatCompletionNewParams, reqOpts ...option.RequestOption) (string, error) {
-	body, _ := json.Marshal(params)
+	body := archiveRequestBody(params)
 	start := time.Now()
 	call := archive.LLMCall{Model: c.Model, Endpoint: "oai", Request: body, At: start.UnixMilli()}
 	defer func() {
@@ -206,4 +241,45 @@ func (c *Client) complete(ctx context.Context, params openai.ChatCompletionNewPa
 	}
 	call.Response = resp.Choices[0].Message.Content
 	return call.Response, nil
+}
+
+// archiveRequestBody marshals params for ClickHouse logging while redacting
+// inline base64 image payloads so image bytes do not bloat archive rows.
+func archiveRequestBody(params openai.ChatCompletionNewParams) []byte {
+	raw, err := json.Marshal(params)
+	if err != nil || !strings.Contains(string(raw), "data:image/") {
+		return raw
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return raw
+	}
+	if msgs, ok := doc["messages"].([]any); ok {
+		for _, m := range msgs {
+			mm, ok := m.(map[string]any)
+			if !ok {
+				continue
+			}
+			parts, ok := mm["content"].([]any)
+			if !ok {
+				continue
+			}
+			for _, p := range parts {
+				pm, ok := p.(map[string]any)
+				if !ok {
+					continue
+				}
+				if iu, ok := pm["image_url"].(map[string]any); ok {
+					if u, ok := iu["url"].(string); ok && strings.HasPrefix(u, "data:image/") {
+						iu["url"] = "[image]"
+					}
+				}
+			}
+		}
+	}
+	redacted, err := json.Marshal(doc)
+	if err != nil {
+		return raw
+	}
+	return redacted
 }

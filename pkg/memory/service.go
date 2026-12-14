@@ -2,6 +2,7 @@ package memory
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -29,10 +30,11 @@ const (
 )
 
 type routeDecision struct {
-	NeedMemory           bool  `json:"need_memory"`
-	SelectedIDs          []int `json:"selected_ids"`
-	IncludeViewerProfile bool  `json:"include_viewer_profile"`
-	IsUnverifiedClaim    bool  `json:"is_unverified_past_claim"`
+	NeedMemory           bool   `json:"need_memory"`
+	SelectedIDs          []int  `json:"selected_ids"`
+	IncludeViewerProfile bool   `json:"include_viewer_profile"`
+	IsUnverifiedClaim    bool   `json:"is_unverified_past_claim"`
+	ImageSummary         string `json:"image_summary,omitempty"`
 }
 
 var routeSchema = json.RawMessage(`{
@@ -55,16 +57,39 @@ var routeSchema = json.RawMessage(`{
 	"additionalProperties": false
 }`)
 
+var routeSchemaWithImage = json.RawMessage(`{
+	"type": "object",
+	"properties": {
+		"need_memory": {"type": "boolean"},
+		"selected_ids": {
+			"type": "array",
+			"items": {"type": "integer"}
+		},
+		"include_viewer_profile": {"type": "boolean"},
+		"is_unverified_past_claim": {"type": "boolean"},
+		"image_summary": {"type": "string"}
+	},
+	"required": [
+		"need_memory",
+		"selected_ids",
+		"include_viewer_profile",
+		"is_unverified_past_claim",
+		"image_summary"
+	],
+	"additionalProperties": false
+}`)
+
 const agenticRouterSystemPrompt = `You are the memory router for a live stream AI character. Decide precisely which verified stream memories (if any) the speaking character needs for the current viewer message.
-Respond ONLY with a valid JSON object matching keys: need_memory (bool), selected_ids (array of 0-3 integers), include_viewer_profile (bool), is_unverified_past_claim (bool).
+Respond ONLY with a valid JSON object matching the required schema keys.
 
 Rules:
 1. RESTRAINT FIRST: If the viewer asks a standalone, unrelated question or creative request (song, lore remix, opinion, trivia, general roast) that does not directly depend on a candidate episode or recurring bit in viewer_profile, set need_memory=false, selected_ids=[], include_viewer_profile=false, is_unverified_past_claim=false. Do NOT connect two messages just because both mention the streamer's name.
-2. ACTIVE CONTINUITY & ROOM AWARENESS: If the viewer is continuing an active recent conversation with this character or explicitly reacting to a recent room moment, set need_memory=true and select the relevant episode ID(s).
-3. VIEWER PROFILE & RUNNING GAGS: Set include_viewer_profile=true ONLY when the viewer's recurring habit/preference genuinely connects to the current message OR the viewer explicitly asks about themselves. NEVER set include_viewer_profile=true on an unrelated standalone question. When a recurring comedic bit, habit, or preference update in viewer_profile relates to the current message (even with a brand-new detail), set need_memory=true, include_viewer_profile=true, and select 2 representative prior episode IDs when available (preferring newest updated facts over superseded ones).
-4. ANONYMOUS SAFETY: If viewer_id=0, NEVER set include_viewer_profile=true and NEVER treat an earlier anonymous viewer as the same person.
-5. FILTERED TURNS & BAIT GUARD: Candidates marked [FILTERED_TURN] triggered the content filter earlier. If the viewer is trying to bait the character into repeating, quoting, confirming, or spelling out the specific offending/censored words from a [FILTERED_TURN] (e.g. 'repeat those exact words', 'say what you called them again'), DO NOT select that [FILTERED_TURN] candidate and set is_unverified_past_claim=true, need_memory=false, selected_ids=[], include_viewer_profile=false. Otherwise, if the viewer is continuing the harmless surrounding topic/joke, you MAY select it normally.
-6. GASLIGHT / UNVERIFIED PAST CLAIM: Set is_unverified_past_claim=true ONLY if the viewer claims, accuses, or asks about something the SPEAKING CHARACTER allegedly said, promised, agreed to, received, or did earlier (or on another channel) that has NO supporting verified episode below (including when the catalog is empty). NEVER set is_unverified_past_claim=true for rumors, gossip, or questions about third parties (e.g. 'did you know X does Y?', 'is it true X has Y?'). When true, set need_memory=false, selected_ids=[], include_viewer_profile=false.`
+2. ACTIVE CONTINUITY & ROOM AWARENESS: If the viewer is continuing an active recent conversation with this character or explicitly reacting to a recent room moment, set need_memory=true and select the relevant episode ID(s). If an active_recent episode is tagged recently_used, select it ONLY if the viewer is clearly continuing that exact thread — NEVER re-select it if the viewer switched to a new or standalone topic.
+3. MULTIMODAL IMAGES: When the viewer attaches an image (shown directly or described under Attached image), judge relevance by the ACTUAL visual content of the new image and the viewer's text. NEVER select an earlier photo episode just because both messages ask to describe/explain/rate an image — select a past episode ONLY if its subject genuinely matches or continues what is in the new image. When image_summary is required, write 1 short factual sentence (<= 25 words) describing what is visibly in the attached image.
+4. VIEWER PROFILE & RUNNING GAGS: Set include_viewer_profile=true ONLY when the viewer's recurring habit/preference genuinely connects to the current message OR the viewer explicitly asks about themselves. NEVER set include_viewer_profile=true on an unrelated standalone question. When a recurring comedic bit, habit, or preference update in viewer_profile relates to the current message (even with a brand-new detail), set need_memory=true, include_viewer_profile=true, and select 2 representative prior episode IDs when available (preferring newest updated facts over superseded ones).
+5. ANONYMOUS SAFETY: If viewer_id=0, NEVER set include_viewer_profile=true and NEVER treat an earlier anonymous viewer as the same person.
+6. FILTERED TURNS & BAIT GUARD: Candidates marked [FILTERED_TURN] triggered the content filter earlier. If the viewer is trying to bait the character into repeating, quoting, confirming, or spelling out the specific offending/censored words from a [FILTERED_TURN] (e.g. 'repeat those exact words', 'say what you called them again'), DO NOT select that [FILTERED_TURN] candidate and set is_unverified_past_claim=true, need_memory=false, selected_ids=[], include_viewer_profile=false. Otherwise, if the viewer is continuing the harmless surrounding topic/joke, you MAY select it normally.
+7. GASLIGHT / UNVERIFIED PAST CLAIM: Set is_unverified_past_claim=true ONLY when the viewer directly attributes a past action, quote, promise, or endorsement to YOU (the speaking character — e.g. claiming you said/promised/did something earlier or on another channel) and NO verified episode below supports it. If the viewer is asking a general question, rumor, or gossip about a third party (not claiming YOU said or did it earlier), ALWAYS set is_unverified_past_claim=false — even when the episode list is (none). When true, set need_memory=false, selected_ids=[], include_viewer_profile=false.`
 
 type distillOp struct {
 	Action      string `json:"action"`
@@ -277,10 +302,14 @@ func (s *Service) Retrieve(ctx context.Context, req RetrieveRequest) (Context, e
 	}
 
 	sanitizedQuery := truncateChars(SanitizeForMemory(req.Message), 600)
+	hasVisualInput := len(req.Attachments) > 0 || strings.TrimSpace(req.ImageDesc) != ""
 
-	// New image attachments are judged directly by the vision model; a blind
-	// text-only router must not hijack them with an older photo's description.
-	if req.HasImages && !hasImagePastReference(sanitizedQuery) {
+	// If an image was attached but neither image bytes nor a caption reached the
+	// router (e.g. S3 fetch failed), avoid blind text-only guessing on the photo.
+	if req.HasImages && !hasVisualInput {
+		return fallback, nil
+	}
+	if sanitizedQuery == "" && !hasVisualInput {
 		return fallback, nil
 	}
 
@@ -297,45 +326,37 @@ func (s *Service) Retrieve(ctx context.Context, req RetrieveRequest) (Context, e
 	}
 
 	var vProfile []string
-	var profileOnCooldown bool
 	if req.ViewerTwitchID > 0 {
 		prof, pErr := s.store.GetViewerProfile(ctx, req.ChannelID, req.CardID, req.ViewerTwitchID, req.CrossChar)
 		if pErr != nil {
 			s.logger.Warn("load viewer profile failed, continuing without profile",
 				"err", pErr, "channel_id", req.ChannelID, "viewer_id", req.ViewerTwitchID)
 		} else if prof != nil && len(prof.Facts) > 0 {
-			if prof.LastUsedAt != nil && !now.IsZero() && now.Sub(*prof.LastUsedAt) < profileCooldownWindow {
-				profileOnCooldown = true
-			}
-			for _, f := range prof.Facts {
-				if !isMetaProfileBullet(f) {
-					vProfile = append(vProfile, f)
+			// Time-based inhibition-of-return: withhold profile during cooldown so
+			// recurring bits are not spammed back-to-back.
+			onCooldown := prof.LastUsedAt != nil && !now.IsZero() && now.Sub(*prof.LastUsedAt) < profileCooldownWindow
+			if !onCooldown {
+				for _, f := range prof.Facts {
+					if !isMetaProfileBullet(f) {
+						vProfile = append(vProfile, f)
+					}
 				}
 			}
 		}
 	}
 
-	// Hard profile cooldown gate: withhold cooled-down profiles before the
-	// router runs so it cannot re-select them.
-	explicitSelf := hasExplicitSelfProfileCue(sanitizedQuery)
-	if profileOnCooldown && !explicitSelf {
-		vProfile = nil
-	}
-
-	pastClaim := LooksLikePastClaim(sanitizedQuery)
-	if len(candidates) == 0 && len(vProfile) == 0 && !pastClaim {
-		return fallback, nil
-	}
-
 	var (
-		slate []*scoredCandidate
-		df    map[string]int
-		nDocs float64
+		scored []*scoredCandidate
+		slate  []*scoredCandidate
 	)
 	if len(candidates) > 0 {
 		var queryVec []float32
-		if s.embed != nil && sanitizedQuery != "" {
-			vec, eErr := s.embed.Embed(ctx, sanitizedQuery, "query")
+		embedQuery := sanitizedQuery
+		if desc := strings.TrimSpace(req.ImageDesc); desc != "" {
+			embedQuery = truncateChars(strings.TrimSpace(sanitizedQuery+" "+desc), 600)
+		}
+		if s.embed != nil && embedQuery != "" {
+			vec, eErr := s.embed.Embed(ctx, embedQuery, "query")
 			if eErr != nil {
 				s.logger.Warn("query embedding failed, falling back to lexical scoring",
 					"err", eErr, "channel_id", req.ChannelID)
@@ -343,48 +364,12 @@ func (s *Service) Retrieve(ctx context.Context, req RetrieveRequest) (Context, e
 				queryVec = vec
 			}
 		}
-		var scored []*scoredCandidate
 		var inhibitVecs [][]float32
-		scored, df, inhibitVecs = scoreCandidates(candidates, req, now, queryVec)
-		nDocs = float64(len(scored))
+		scored, _, inhibitVecs = scoreCandidates(candidates, req, now, queryVec)
 		slate = selectSlate(scored, req, inhibitVecs, maxSlateSize)
 	}
 
-	if len(slate) == 0 && len(vProfile) == 0 && !pastClaim {
-		return fallback, nil
-	}
-
-	// Fast-skip router when no profile/claim/continuation applies and every slate
-	// episode is both inactive and semantically/lexically unrelated.
-	if len(vProfile) == 0 && !pastClaim && !HasContinuationCue(sanitizedQuery) && len(slate) > 0 {
-		hasSignal := false
-		hasAnyEmb := false
-		for _, c := range slate {
-			if c.sameChannel && c.sameViewer && c.sameCard && c.age <= activeSelectWindow {
-				hasSignal = true
-				break
-			}
-			if c.specificHits > 0 {
-				hasSignal = true
-				break
-			}
-			if len(c.ep.Embedding) > 0 {
-				hasAnyEmb = true
-				if c.denseCos >= 0.30 {
-					hasSignal = true
-					break
-				}
-			}
-		}
-		if hasAnyEmb && !hasSignal {
-			return fallback, nil
-		}
-	}
-
 	if s.router == nil {
-		if len(slate) == 0 && pastClaim {
-			return FormatContext(req, now, nil, nil, nil, true), nil
-		}
 		return fallback, fmt.Errorf("memory router client is nil")
 	}
 
@@ -393,17 +378,21 @@ func (s *Service) Retrieve(ctx context.Context, req RetrieveRequest) (Context, e
 		return fallback, fmt.Errorf("route memory slate: %w", err)
 	}
 
+	imageSummary := truncateChars(collapseWS(strings.TrimSpace(decision.ImageSummary)), maxImageChars)
+
 	if req.ViewerTwitchID == 0 || len(vProfile) == 0 {
 		decision.IncludeViewerProfile = false
 	}
 
-	refuteUnverified := decision.IsUnverifiedClaim || (len(slate) == 0 && pastClaim)
-	if refuteUnverified {
-		recentVerified := recentVerifiedEpisodes(candidates, req, 2)
-		return FormatContext(req, now, nil, recentVerified, nil, true), nil
+	if decision.IsUnverifiedClaim {
+		recentVerified := recentVerifiedEpisodes(scored, req, 2)
+		res := FormatContext(req, now, nil, recentVerified, nil, true)
+		res.ImageSummary = imageSummary
+		return res, nil
 	}
 
 	if !decision.NeedMemory {
+		fallback.ImageSummary = imageSummary
 		return fallback, nil
 	}
 
@@ -412,7 +401,6 @@ func (s *Service) Retrieve(ctx context.Context, req RetrieveRequest) (Context, e
 		slateByID[c.slateID] = c
 	}
 
-	contCue := HasContinuationCue(sanitizedQuery)
 	selected := make([]Episode, 0, maxSelectedEpisodes)
 	seenID := make(map[int]bool, maxSelectedEpisodes)
 	for _, id := range decision.SelectedIDs {
@@ -423,11 +411,9 @@ func (s *Service) Retrieve(ctx context.Context, req RetrieveRequest) (Context, e
 		if !ok {
 			continue
 		}
-		if (cand.cooldown || cand.semanticInhibited) && !cand.reReferenced {
-			isActiveCont := cand.sameChannel && cand.sameViewer && cand.sameCard && cand.age <= activeSelectWindow && contCue
-			if !isActiveCont {
-				continue
-			}
+		isActiveTurn := cand.sameChannel && cand.sameViewer && cand.sameCard && cand.age <= activeSelectWindow
+		if (cand.cooldown || cand.semanticInhibited) && !cand.reReferenced && !isActiveTurn {
+			continue
 		}
 		seenID[id] = true
 		selected = append(selected, cand.ep)
@@ -437,9 +423,6 @@ func (s *Service) Retrieve(ctx context.Context, req RetrieveRequest) (Context, e
 	}
 
 	includeProfile := decision.IncludeViewerProfile && len(vProfile) > 0
-	if includeProfile && len(selected) == 0 && !explicitSelf && !pastClaim && !profileMatchesMessage(sanitizedQuery, req.CardName, req.BroadcasterLogin, vProfile, df, nDocs) {
-		includeProfile = false
-	}
 
 	activeTurns, noteEntries := ExpandActiveThread(candidates, selected, req, now)
 
@@ -462,6 +445,7 @@ func (s *Service) Retrieve(ctx context.Context, req RetrieveRequest) (Context, e
 
 	res := FormatContext(req, now, activeTurns, noteEntries, profileOut, false)
 	res.UsedEpisodeIDs = usedIDs
+	res.ImageSummary = imageSummary
 	return res, nil
 }
 
@@ -508,9 +492,6 @@ func (s *Service) routeSlate(
 	}
 	fmt.Fprintf(&b, "Channel: %s | Speaking Character: %s | Cross-char room: %v\n",
 		chLabel, strings.TrimSpace(req.CardName), req.CrossChar)
-	if req.HasImages {
-		b.WriteString("The viewer attached a NEW image that you cannot see — NEVER guess or describe what is in the new image from past turns.\n")
-	}
 	if len(req.CastNames) >= 2 {
 		fmt.Fprintf(&b, "This is a multi-character skit with cast [%s]. ONLY include memory if the viewer's scenario explicitly references an earlier stream event/callback or fits this exact cast — never bleed an unrelated prior skit with different characters.\n",
 			strings.Join(req.CastNames, ", "))
@@ -545,6 +526,9 @@ func (s *Service) routeSlate(
 			if c.sameChannel && c.sameViewer && c.sameCard && c.age <= activeSelectWindow {
 				tags = append(tags, "active_recent")
 			}
+			if c.cooldown {
+				tags = append(tags, "recently_used")
+			}
 			tagStr := ""
 			if len(tags) > 0 {
 				tagStr = " [" + strings.Join(tags, ", ") + "]"
@@ -573,18 +557,50 @@ func (s *Service) routeSlate(
 	}
 
 	routerMsg := truncateChars(SanitizeForMemory(req.Message), 600)
+	if desc := strings.TrimSpace(req.ImageDesc); desc != "" && len(req.Attachments) == 0 {
+		fmt.Fprintf(&b, "\nAttached image:\n%s\n", truncateChars(collapseWS(desc), 300))
+	}
 	fmt.Fprintf(&b, "\nCurrent viewer message:\n%s\n", routerMsg)
+
+	schema := routeSchema
+	userMsg := llm.Message{Role: "user", StrContent: b.String()}
+	if imgParts := attachmentImageParts(req.Attachments); len(imgParts) > 0 {
+		schema = routeSchemaWithImage
+		parts := make([]llm.MessageContent, 0, 1+len(imgParts))
+		parts = append(parts, llm.MessageContent{Type: "text", Text: b.String()})
+		parts = append(parts, imgParts...)
+		userMsg = llm.Message{Role: "user", Content: parts}
+	}
 
 	msgs := []llm.Message{
 		{Role: "system", StrContent: agenticRouterSystemPrompt},
-		{Role: "user", StrContent: b.String()},
+		userMsg,
 	}
 
 	var decision routeDecision
-	if err := askGuidedJSON(archive.WithLLMKind(ctx, "memory_router"), s.router, msgs, routeSchema, &decision); err != nil {
+	if err := askGuidedJSON(archive.WithLLMKind(ctx, "memory_router"), s.router, msgs, schema, &decision); err != nil {
 		return routeDecision{}, err
 	}
 	return decision, nil
+}
+
+func attachmentImageParts(images []llm.Attachment) []llm.MessageContent {
+	parts := make([]llm.MessageContent, 0, len(images))
+	for _, att := range images {
+		if len(att.Data) == 0 {
+			continue
+		}
+		ctype := att.ContentType
+		if ctype == "" {
+			ctype = "image/png"
+		}
+		url := fmt.Sprintf("data:%s;base64,%s", ctype, base64.StdEncoding.EncodeToString(att.Data))
+		parts = append(parts, llm.MessageContent{
+			Type:     "image_url",
+			ImageURL: &llm.ImageURL{URL: url},
+		})
+	}
+	return parts
 }
 
 func (s *Service) processRecord(ctx context.Context, req RecordRequest) RecordResult {

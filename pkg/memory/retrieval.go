@@ -263,34 +263,6 @@ func maxCosineToSet(vec []float32, set [][]float32) float64 {
 	return best
 }
 
-func profileMatchesMessage(msg, cardName, broadcasterLogin string, profile []string, df map[string]int, nDocs float64) bool {
-	if len(profile) == 0 {
-		return false
-	}
-	meta := metadataIdentityTokens(cardName, broadcasterLogin)
-	qToks, _ := lexTokenize(SanitizeForMemory(msg))
-	if len(qToks) == 0 {
-		return false
-	}
-	profToks := make(map[string]struct{})
-	for _, bullet := range profile {
-		for _, t := range strings.Fields(NormalizeForDedup(bullet)) {
-			if len([]rune(t)) >= 3 {
-				profToks[t] = struct{}{}
-			}
-		}
-	}
-	for _, qt := range qToks {
-		if !isCorpusSpecific(qt, df[qt], nDocs, meta) {
-			continue
-		}
-		if _, ok := profToks[qt]; ok {
-			return true
-		}
-	}
-	return false
-}
-
 // fadeMemTimeWeight applies dual-slope exponential decay: a faster session
 // slope plus a slower long-term tail stretched by importance (1.0..3.0).
 func fadeMemTimeWeight(now, ts time.Time, importance float64) float64 {
@@ -522,18 +494,15 @@ func selectSlate(all []*scoredCandidate, req RetrieveRequest, inhibitVecs [][]fl
 		return nil
 	}
 
-	contCue := HasContinuationCue(req.Message)
-
 	// Hard inhibition-of-return gate: exclude cooled-down or semantically
-	// echo-clustered episodes before the router sees them unless the user
-	// explicitly re-referenced them or is continuing an active same-card thread.
+	// echo-clustered non-active episodes before the router sees them unless the
+	// viewer explicitly re-referenced them. Active same-viewer+same-card turns
+	// stay visible (tagged recently_used) so the router decides by meaning.
 	eligible := make([]*scoredCandidate, 0, len(all))
 	for _, c := range all {
-		if (c.cooldown || c.semanticInhibited) && !c.reReferenced {
-			isActiveCont := c.sameChannel && c.sameViewer && c.sameCard && c.age <= activeSelectWindow && contCue
-			if !isActiveCont {
-				continue
-			}
+		isActiveTurn := c.sameChannel && c.sameViewer && c.sameCard && c.age <= activeSelectWindow
+		if (c.cooldown || c.semanticInhibited) && !c.reReferenced && !isActiveTurn {
+			continue
 		}
 		// Prevent immediate (<5m) cross-viewer verbatim cloning when the new
 		// viewer did not target the previous viewer's specific topic.
@@ -782,34 +751,24 @@ func ExpandActiveThread(allCandidates, selected []Episode, req RetrieveRequest, 
 	return activeTurns, noteEntries
 }
 
-func recentVerifiedEpisodes(candidates []Episode, req RetrieveRequest, maxCount int) []Episode {
-	if len(candidates) == 0 || maxCount <= 0 {
+func recentVerifiedEpisodes(scored []*scoredCandidate, req RetrieveRequest, maxCount int) []Episode {
+	if len(scored) == 0 || maxCount <= 0 {
 		return nil
 	}
-	sorted := make([]Episode, len(candidates))
-	copy(sorted, candidates)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].CreatedAt.After(sorted[j].CreatedAt) })
+	sorted := make([]*scoredCandidate, len(scored))
+	copy(sorted, scored)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ep.CreatedAt.After(sorted[j].ep.CreatedAt) })
 
 	var sameCard []Episode
 	var otherCard []Episode
-	for _, ep := range sorted {
-		if ep.FilterHit {
+	for _, c := range sorted {
+		if c.ep.FilterHit || c.semanticInhibited {
 			continue
 		}
-		if !req.CrossStreamer && ep.ChannelID != req.ChannelID {
-			continue
-		}
-		if req.ViewerTwitchID == 0 && ep.ViewerTwitchID == 0 {
-			continue
-		}
-		sc := isSameCard(ep, req)
-		if !req.CrossChar && !sc {
-			continue
-		}
-		if sc {
-			sameCard = append(sameCard, ep)
-		} else {
-			otherCard = append(otherCard, ep)
+		if c.sameCard {
+			sameCard = append(sameCard, c.ep)
+		} else if req.CrossChar {
+			otherCard = append(otherCard, c.ep)
 		}
 	}
 
@@ -820,13 +779,11 @@ func recentVerifiedEpisodes(candidates []Episode, req RetrieveRequest, maxCount 
 		}
 		picked = append(picked, ep)
 	}
-	if req.CrossChar {
-		for _, ep := range otherCard {
-			if len(picked) >= maxCount {
-				break
-			}
-			picked = append(picked, ep)
+	for _, ep := range otherCard {
+		if len(picked) >= maxCount {
+			break
 		}
+		picked = append(picked, ep)
 	}
 	sort.Slice(picked, func(i, j int) bool { return picked[i].CreatedAt.Before(picked[j].CreatedAt) })
 	return picked

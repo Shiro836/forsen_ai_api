@@ -138,6 +138,13 @@ func (h *AIHandler) Handle(ctx context.Context, input InteractionInput, eventWri
 		go func() {
 			defer tools.LogPanic(logger, "memory retrieve")
 			defer close(memDone)
+			if imagesProcessed {
+				select {
+				case <-imagesDone:
+				case <-ctx.Done():
+					return
+				}
+			}
 			rCtx, cancel := context.WithTimeout(ctx, memoryRetrieveTimeout)
 			defer cancel()
 			got, err := h.mem.Retrieve(rCtx, memory.RetrieveRequest{
@@ -149,6 +156,8 @@ func (h *AIHandler) Handle(ctx context.Context, input InteractionInput, eventWri
 				ViewerLogin:      input.Requester,
 				Message:          ttsUserMsg,
 				HasImages:        len(imageIDs) > 0,
+				ImageDesc:        imgNote,
+				Attachments:      attachments,
 				Enabled:          input.UserSettings.MemoryEnabled(),
 				CrossChar:        input.UserSettings != nil && input.UserSettings.CrossCharMemory,
 				CrossStreamer:    input.UserSettings != nil && input.UserSettings.CrossStreamerMemory,
@@ -324,6 +333,10 @@ func (h *AIHandler) Handle(ctx context.Context, input InteractionInput, eventWri
 		}
 		cardID := input.Character.ID
 		filteredReqOnly := imagetag.ReplaceImageTags(textfilter.Censor(input.Message, requestData.RequestFiltered, "(filtered)"))
+		recordImgDesc := imgNote
+		if recordImgDesc == "" && memRetrieved {
+			recordImgDesc = memCtx.ImageSummary
+		}
 		h.mem.EnqueueRecord(memory.RecordRequest{
 			ChannelID:       input.Broadcaster.ID,
 			CardID:          &cardID,
@@ -336,7 +349,7 @@ func (h *AIHandler) Handle(ctx context.Context, input InteractionInput, eventWri
 			FilteredUserMsg: filteredReqOnly,
 			FilteredAIReply: filteredResponse,
 			FilterHit:       len(requestSpans) > 0 || len(responseSpans) > 0,
-			ImageDesc:       imgNote,
+			ImageDesc:       recordImgDesc,
 		})
 	}
 

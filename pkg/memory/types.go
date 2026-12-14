@@ -105,6 +105,8 @@ type RetrieveRequest struct {
 	ViewerLogin      string
 	Message          string
 	HasImages        bool
+	ImageDesc        string
+	Attachments      []llm.Attachment
 	Enabled          bool
 	CrossChar        bool
 	CrossStreamer    bool
@@ -116,6 +118,7 @@ type Context struct {
 	ExtraTurns     []llm.Message
 	UserMessage    string
 	UsedEpisodeIDs []uuid.UUID
+	ImageSummary   string
 }
 
 // RecordRequest is an unskipped completed turn submitted for async ingestion.

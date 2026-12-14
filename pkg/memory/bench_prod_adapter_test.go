@@ -525,6 +525,7 @@ func (s *prodServiceStrategy) Retrieve(ctx context.Context, probe MemoryProbe) (
 		ViewerLogin:      probe.Viewer,
 		Message:          probe.UserMsg,
 		HasImages:        probe.HasImages,
+		ImageDesc:        probe.ImageDesc,
 		Enabled:          true,
 		CrossChar:        probe.CrossCharRoom,
 		CrossStreamer:    false,

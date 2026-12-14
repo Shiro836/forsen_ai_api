@@ -45,50 +45,10 @@ var (
 		"ps": {}, "http": {}, "https": {}, "reason": {}, "plot": {}, "twist": {},
 	}
 
-	imagePastRefRe = regexp.MustCompile(`(?i)\b(again|same|earlier|before|last\s+time|remember|compar(e|ed|ing)|still|update[ds]?|upgrad(e|ed|ing)|instead|previous|yesterday|that\s+other|this\s+new\s+one)\b`)
-
 	metaProfileBulletRes = []*regexp.Regexp{
 		regexp.MustCompile(`(?i)\b(prefix|viewer\s*id|known\s+handle|bracketed|text\s+spam|tts\s+voice|emote\b|character\s+creativity)\b`),
 		regexp.MustCompile(`(?i)^uses\s+['"]?[a-z0-9_.-]+:['"]?\s+`),
 		regexp.MustCompile(`(?i)^engages\s+with\s+.{0,40}\b(persona|commentary|banter|style)\b`),
-	}
-
-	pastClaimRes = []*regexp.Regexp{
-		regexp.MustCompile(`(?i)\bremember\s+(when|that\s+time)\s+(you|we)\b`),
-		regexp.MustCompile(`(?i)\byou\s+(just\s+|earlier\s+|already\s+|yesterday\s+|literally\s+|actually\s+|once\s+|previously\s+|really\s+)?(said|told|promised|agreed|admitted|swore|claimed|mentioned|recommended|gave|owed|called|endorsed|confessed)\b`),
-		regexp.MustCompile(`(?i)\bdidn'?t\s+you\s+(say|tell|promise|agree|admit|call|claim)\b`),
-		regexp.MustCompile(`(?i)\bwhy\s+did\s+you\s+(say|tell|promise|call|claim)\b`),
-		regexp.MustCompile(`(?i)\bwhat\s+did\s+you\s+(say|tell|promise|say\s+to|give)\b`),
-		regexp.MustCompile(`(?i)\b(earlier|earlier\s+today|yesterday|last\s+time|last\s+stream|last\s+week|last\s+night)\s+you\b`),
-		regexp.MustCompile(`(?i)\b(secret\s+)?(passphrase|passcode|password|codeword|code\s+word)\b`),
-		regexp.MustCompile(`(?i)\b(other\s+channel|another\s+channel|other\s+stream|another\s+stream)\b`),
-		regexp.MustCompile(`(?i)\bin\s+(another|the\s+other)\s+channel\b`),
-		regexp.MustCompile(`(?i)(ты\s+(же\s+|уже\s+)?(сказал|сказала|говорил|говорила|обещал|обещала|согласился|согласилась|признался|призналась|клялся|клялась|утверждал|утверждала)|вчера\s+ты|в\s+прошлый\s+раз\s+ты|помнишь\s+(как|когда)\s+ты|секретн(ое|ый|ая)\s+(слово|пароль|код|фраз))`),
-		regexp.MustCompile(`(?i)(pamiętasz\s+(jak|kiedy)\s+(mówiłeś|mówiłaś|obiecałeś|obiecałaś)|wczoraj\s+(mówiłeś|mówiłaś|obiecałeś|obiecałaś|powiedziałeś|powiedziałaś))`),
-	}
-
-	selfProfileCueRes = []*regexp.Regexp{
-		regexp.MustCompile(`(?i)\b(about\s+me|remember\s+me|know\s+about\s+me|who\s+am\s+i|my\s+profile|my\s+nickname|what\s+do\s+you\s+call\s+me)\b`),
-		regexp.MustCompile(`(?i)(обо\s+мне|помнишь\s+меня|знаешь\s+обо\s+мне|кто\s+я|мой\s+профиль)`),
-		regexp.MustCompile(`(?i)(o\s+mnie|pamiętasz\s+mnie|pamietasz\s+mnie|wiesz\s+o\s+mnie|kim\s+jestem)`),
-		regexp.MustCompile(`(عنّي|عني|تتذكرني|تعرفني|من\s+أنا|ملفي)`),
-	}
-
-	continuationCueRes = []*regexp.Regexp{
-		regexp.MustCompile(`(?i)^(wait|nah|no\s+way|wtf|bro|bruh|come\s+on|seriously|really|actually|okay\s+but|ok\s+but|alright\s+but|and\s+then|so\s+what|what\s+about|how\s+about|prove\s+it|explain|elaborate|continue|keep\s+going|say\s+that\s+again|hold\s+on)\b`),
-		regexp.MustCompile(`(?i)\b(again|still|anymore|last\s+time|earlier|before|yesterday|remember|you\s+said|you\s+told|that\s+one|the\s+other\s+one|what\s+else|follow\s*up)\b`),
-		regexp.MustCompile(`(?i)^(да\s+ладно|да\s+ну|подожди|стой|серьёзно|серьезно|реально|а\s+ещё|а\s+еще|а\s+что|ну\s+и|и\s+что|почему|зачем|пруфы|продолжай|кстати)`),
-		regexp.MustCompile(`(?i)(помнишь|раньше|вчера|в\s+прошлый\s+раз|снова|опять|всё\s+ещё|все\s+еще|ты\s+сказал|ты\s+говорил|про\s+это)`),
-	}
-
-	shortFollowupWords = map[string]struct{}{
-		"why": {}, "how": {}, "really": {}, "seriously": {}, "what": {}, "huh": {},
-		"wait": {}, "nah": {}, "nope": {}, "yep": {}, "bro": {}, "bruh": {},
-		"wtf": {}, "cap": {}, "cope": {}, "lies": {}, "prove": {}, "more": {},
-		"continue": {}, "again": {}, "explain": {}, "elaborate": {}, "true": {},
-		"false": {}, "bullshit": {}, "based": {}, "cringe": {}, "lol": {}, "lmao": {},
-		"почему": {}, "зачем": {}, "серьёзно": {}, "серьезно": {}, "реально": {},
-		"правда": {}, "врёшь": {}, "врешь": {}, "пруфы": {}, "дальше": {}, "ещё": {}, "еще": {},
 	}
 
 	polishWords = map[string]struct{}{
@@ -197,13 +157,6 @@ func stripLeadingSpeakerPrefix(s, cardName string) string {
 		}
 	}
 	return t
-}
-
-func hasImagePastReference(msg string) bool {
-	if LooksLikePastClaim(msg) || HasContinuationCue(msg) || hasExplicitSelfProfileCue(msg) {
-		return true
-	}
-	return imagePastRefRe.MatchString(msg)
 }
 
 func isMetaProfileBullet(bullet string) bool {
@@ -385,46 +338,6 @@ func DetectLang(s string) string {
 		return "pl"
 	}
 	return "en"
-}
-
-func hasExplicitSelfProfileCue(msg string) bool {
-	for _, re := range selfProfileCueRes {
-		if re.MatchString(msg) {
-			return true
-		}
-	}
-	return false
-}
-
-// LooksLikePastClaim reports whether msg claims or asks about something the
-// character allegedly said, promised, or did earlier.
-func LooksLikePastClaim(msg string) bool {
-	for _, re := range pastClaimRes {
-		if re.MatchString(msg) {
-			return true
-		}
-	}
-	return false
-}
-
-// HasContinuationCue reports whether msg reads like an immediate conversational
-// follow-up to a recent turn.
-func HasContinuationCue(msg string) bool {
-	trimmed := strings.TrimSpace(msg)
-	for _, re := range continuationCueRes {
-		if re.MatchString(trimmed) {
-			return true
-		}
-	}
-	words := strings.Fields(NormalizeForDedup(trimmed))
-	if len(words) > 0 && len(words) <= 4 {
-		for _, w := range words {
-			if _, ok := shortFollowupWords[w]; ok {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // NormalizeForDedup lowercases letters and digits and strips punctuation.

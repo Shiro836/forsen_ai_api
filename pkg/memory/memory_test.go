@@ -491,21 +491,24 @@ func TestActiveThreadCohesion(t *testing.T) {
 	require.Len(t, got.UsedEpisodeIDs, 2)
 }
 
-func TestZeroCandidateFastPathAndGaslightDetection(t *testing.T) {
+func TestEmptyChannelSemanticRoutingAndGaslightDetection(t *testing.T) {
 	now := time.Date(2026, 12, 13, 21, 0, 0, 0, time.UTC)
 	store := newMockStore()
 	chID := uuid.New()
 	cardID := uuid.New()
 
 	router := &mockGuidedClient{
-		fn: func(_ []llm.Message, _ json.RawMessage) (string, error) {
-			return `{"need_memory":false,"selected_ids":[],"include_viewer_profile":false,"is_unverified_past_claim":true,"brief_cue":"Dismiss the false claim in character."}`, nil
+		fn: func(msgs []llm.Message, _ json.RawMessage) (string, error) {
+			if strings.Contains(msgs[1].StrContent, "pizza") {
+				return `{"need_memory":false,"selected_ids":[],"include_viewer_profile":false,"is_unverified_past_claim":false}`, nil
+			}
+			return `{"need_memory":false,"selected_ids":[],"include_viewer_profile":false,"is_unverified_past_claim":true}`, nil
 		},
 	}
 	svc := NewService(discardLogger(), Config{}, store, router, nil)
 	svc.nowFn = func() time.Time { return now }
 
-	// 1. 0 candidates + non-past-claim message MUST skip router LLM completely.
+	// 1. 0 candidates + standalone question: router sees (none) and returns clean standalone.
 	normal, err := svc.Retrieve(context.Background(), RetrieveRequest{
 		ChannelID:      chID,
 		CardID:         cardID,
@@ -516,11 +519,12 @@ func TestZeroCandidateFastPathAndGaslightDetection(t *testing.T) {
 		Enabled:        true,
 	})
 	require.NoError(t, err)
-	require.Equal(t, 0, router.callCount(), "brand-new channel non-past-claim should skip router")
+	require.Equal(t, 1, router.callCount())
+	require.Contains(t, router.lastMsgs[1].StrContent, "(none)")
 	require.Contains(t, normal.UserMessage, "[Viewer: alex]")
 	require.NotContains(t, normal.UserMessage, "NO verified record")
 
-	// 2. 0 candidates + past claim MUST run router and emit no-record gaslight check.
+	// 2. 0 candidates + unverified past claim: router detects by meaning (no regex) and emits gaslight check.
 	gasEmpty, err := svc.Retrieve(context.Background(), RetrieveRequest{
 		ChannelID:      chID,
 		CardID:         cardID,
@@ -531,7 +535,7 @@ func TestZeroCandidateFastPathAndGaslightDetection(t *testing.T) {
 		Enabled:        true,
 	})
 	require.NoError(t, err)
-	require.Equal(t, 1, router.callCount())
+	require.Equal(t, 2, router.callCount())
 	require.Contains(t, gasEmpty.UserMessage, "NO verified record")
 	require.NotContains(t, gasEmpty.UserMessage, "What you ACTUALLY discussed recently")
 
@@ -602,8 +606,8 @@ func TestAntiRepeatCooldown(t *testing.T) {
 		t.Fatal("timed out waiting for async TouchEpisodes")
 	}
 
-	// Second unrelated probe 2m later: cooled-down episode is excluded before the
-	// router runs, so no LLM call is wasted and nothing leaks.
+	// Second unrelated probe 2m later: cooled-down episode is excluded from the
+	// slate so the router never sees it and nothing leaks.
 	svc.nowFn = func() time.Time { return now.Add(2 * time.Minute) }
 	second, err := svc.Retrieve(context.Background(), RetrieveRequest{
 		ChannelID:      chID,
@@ -617,7 +621,7 @@ func TestAntiRepeatCooldown(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, second.UsedEpisodeIDs)
 	require.NotContains(t, second.UserMessage, "40 dumplings")
-	require.Equal(t, 1, router.calls)
+	require.Contains(t, router.lastMsgs[1].StrContent, "Pre-retrieved verified episodes (chronological):\n(none)")
 
 	// Third probe 3m later explicitly re-referencing "dumplings" bypasses cooldown.
 	svc.nowFn = func() time.Time { return now.Add(3 * time.Minute) }
@@ -994,8 +998,11 @@ func TestViewerProfileAntiRepeatCooldown(t *testing.T) {
 	}
 
 	router := &mockGuidedClient{
-		fn: func(_ []llm.Message, _ json.RawMessage) (string, error) {
-			return `{"need_memory":true,"selected_ids":[],"include_viewer_profile":true,"is_unverified_past_claim":false,"brief_cue":"Mention his trivia nickname"}`, nil
+		fn: func(msgs []llm.Message, _ json.RawMessage) (string, error) {
+			if strings.Contains(msgs[1].StrContent, "mechanical keyboard") {
+				return `{"need_memory":false,"selected_ids":[],"include_viewer_profile":false,"is_unverified_past_claim":false}`, nil
+			}
+			return `{"need_memory":true,"selected_ids":[],"include_viewer_profile":true,"is_unverified_past_claim":false}`, nil
 		},
 	}
 	svc := NewService(discardLogger(), Config{}, store, router, nil)
@@ -1017,8 +1024,7 @@ func TestViewerProfileAntiRepeatCooldown(t *testing.T) {
 	require.NotNil(t, prof.LastUsedAt)
 	require.Equal(t, now, *prof.LastUsedAt)
 
-	// Unrelated standalone question 3m later: hard profile cooldown withholds
-	// viewer_profile from the router prompt completely (even if episodes exist).
+	// Within 15m cooldown: time-based inhibition-of-return withholds viewer_profile cleanly.
 	svc.SetClock(func() time.Time { return now.Add(3 * time.Minute) })
 	second, err := svc.Retrieve(context.Background(), RetrieveRequest{
 		ChannelID: chID, CardID: cardID, CardName: "Host",
@@ -1029,22 +1035,10 @@ func TestViewerProfileAntiRepeatCooldown(t *testing.T) {
 	svc.WaitTouches()
 	require.Contains(t, router.lastMsgs[1].StrContent, "viewer_profile: (none)")
 	require.NotContains(t, second.UserMessage, "champion of trivia night")
-	require.NotContains(t, second.UserMessage, "Mention his trivia nickname")
 
-	// Explicit self-profile cue within cooldown still allows profile.
-	svc.SetClock(func() time.Time { return now.Add(5 * time.Minute) })
-	third, err := svc.Retrieve(context.Background(), RetrieveRequest{
-		ChannelID: chID, CardID: cardID, CardName: "Host",
-		ViewerTwitchID: 101, ViewerLogin: "alex",
-		Message: "What do you remember about me?", Enabled: true,
-	})
-	require.NoError(t, err)
-	svc.WaitTouches()
-	require.Contains(t, third.UserMessage, "champion of trivia night")
-
-	// After 15m cooldown elapses, profile becomes visible to router again when relevant.
+	// After 15m cooldown elapses, profile becomes visible to router again.
 	svc.SetClock(func() time.Time { return now.Add(21 * time.Minute) })
-	fourth, err := svc.Retrieve(context.Background(), RetrieveRequest{
+	third, err := svc.Retrieve(context.Background(), RetrieveRequest{
 		ChannelID: chID, CardID: cardID, CardName: "Host",
 		ViewerTwitchID: 101, ViewerLogin: "alex",
 		Message: "Ready for trivia night again?", Enabled: true,
@@ -1052,7 +1046,7 @@ func TestViewerProfileAntiRepeatCooldown(t *testing.T) {
 	require.NoError(t, err)
 	svc.WaitTouches()
 	require.Contains(t, router.lastMsgs[1].StrContent, "champion of trivia night")
-	require.Contains(t, fourth.UserMessage, "champion of trivia night")
+	require.Contains(t, third.UserMessage, "champion of trivia night")
 }
 
 func TestFilteredTurnTagAndContrastExclusion(t *testing.T) {
@@ -1292,7 +1286,7 @@ func TestV4FundamentalGuards(t *testing.T) {
 		require.False(t, isMetaProfileBullet("Plays strategy games and complains about teammate picks."))
 	})
 
-	t.Run("new image skips blind text router", func(t *testing.T) {
+	t.Run("multimodal image passed directly to router by meaning and returns summary", func(t *testing.T) {
 		store := newMockStore()
 		store.episodes = []Episode{
 			{
@@ -1302,10 +1296,19 @@ func TestV4FundamentalGuards(t *testing.T) {
 				ImageDesc: "Portrait of a smiling person", CreatedAt: now.Add(-3 * time.Minute),
 			},
 		}
+		var sawImagePart bool
+		var sawImageSummarySchema bool
 		router := &mockGuidedClient{
-			fn: func(_ []llm.Message, _ json.RawMessage) (string, error) {
-				t.Fatal("router must not be called for generic new image prompt")
-				return "", nil
+			fn: func(msgs []llm.Message, schema json.RawMessage) (string, error) {
+				if strings.Contains(string(schema), `"image_summary"`) {
+					sawImageSummarySchema = true
+				}
+				for _, p := range msgs[1].Content {
+					if p.Type == "image_url" && p.ImageURL != nil && strings.HasPrefix(p.ImageURL.URL, "data:image/png;base64,") {
+						sawImagePart = true
+					}
+				}
+				return `{"need_memory":false,"selected_ids":[],"include_viewer_profile":false,"is_unverified_past_claim":false,"image_summary":"A screenshot of game patch notes."}`, nil
 			},
 		}
 		svc := NewService(discardLogger(), Config{}, store, router, nil)
@@ -1314,11 +1317,27 @@ func TestV4FundamentalGuards(t *testing.T) {
 		got, err := svc.Retrieve(context.Background(), RetrieveRequest{
 			ChannelID: chID, BroadcasterLogin: "chan_alpha", CardID: cardA, CardName: "Host",
 			ViewerTwitchID: 2, ViewerLogin: "viewer_b",
-			Message: "describe this photo image_1", HasImages: true, Enabled: true, CrossChar: true,
+			Message: "explain this image ???? image_1", HasImages: true,
+			Attachments: []llm.Attachment{{ID: "img1", Data: []byte("fake-png"), ContentType: "image/png"}},
+			Enabled:     true, CrossChar: true,
 		})
 		require.NoError(t, err)
-		require.Equal(t, 0, router.calls)
+		require.Equal(t, 1, router.calls)
+		require.True(t, sawImagePart, "router must receive actual image_url part to judge by meaning")
+		require.True(t, sawImageSummarySchema, "multimodal router must request image_summary")
+		require.Equal(t, "A screenshot of game patch notes.", got.ImageSummary)
 		require.NotContains(t, got.UserMessage, "marble statue")
+
+		// If S3 fetch failed (HasImages=true but no bytes and no ImageDesc), skip blind text routing.
+		routerCallsBefore := router.calls
+		blind, err := svc.Retrieve(context.Background(), RetrieveRequest{
+			ChannelID: chID, BroadcasterLogin: "chan_alpha", CardID: cardA, CardName: "Host",
+			ViewerTwitchID: 2, ViewerLogin: "viewer_b",
+			Message: "explain this image ???? image_1", HasImages: true, Enabled: true, CrossChar: true,
+		})
+		require.NoError(t, err)
+		require.Equal(t, routerCallsBefore, router.calls)
+		require.NotContains(t, blind.UserMessage, "marble statue")
 	})
 
 	t.Run("corpus IDF and embedding inhibition drop echo clone chain without stopwords", func(t *testing.T) {
@@ -1415,8 +1434,7 @@ func TestV4FundamentalGuards(t *testing.T) {
 		}
 		router := &mockGuidedClient{
 			fn: func(_ []llm.Message, _ json.RawMessage) (string, error) {
-				t.Fatal("router must not be called when cardB has no episodes and no profile")
-				return "", nil
+				return `{"need_memory":false,"selected_ids":[],"include_viewer_profile":false,"is_unverified_past_claim":false}`, nil
 			},
 		}
 		svc := NewService(discardLogger(), Config{}, store, router, nil)
@@ -1428,7 +1446,8 @@ func TestV4FundamentalGuards(t *testing.T) {
 			Message: "recommend a sci-fi movie for tonight", Enabled: true, CrossChar: false,
 		})
 		require.NoError(t, err)
-		require.Equal(t, 0, router.calls)
+		require.Contains(t, router.lastMsgs[1].StrContent, "viewer_profile: (none)")
+		require.NotContains(t, router.lastMsgs[1].StrContent, "mechanical clocks")
 		require.NotContains(t, got.UserMessage, "mechanical clocks")
 	})
 }
