@@ -34,6 +34,7 @@
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2 text-sm">
                             <span class="font-semibold">{{ .ViewerLogin }}</span>
+                            {{ if .CardName }}<span class="opacity-80">{{ .CardName }}</span>{{ end }}
                             <span class="inline-block rounded px-2 py-0.5 text-xs font-medium bg-slate-500/20">{{ .TurnsLabel }}</span>
                             {{ if .Updated }}<span class="text-xs opacity-60" title="{{ .UpdatedTitle }}">{{ .Updated }}</span>{{ end }}
                         </div>
@@ -46,7 +47,7 @@
                         {{ end }}
                     </div>
                     <button type="button" class='{{template "button-2"}} px-2.5 py-1 text-xs shrink-0'
-                        hx-delete="/control/{{ $.TwitchUserID }}/memory/viewers/{{ .ViewerTwitchID }}"
+                        hx-delete="/control/{{ $.TwitchUserID }}/memory/viewers/{{ .ViewerTwitchID }}{{ if .CardID }}?card_id={{ .CardID }}{{ end }}"
                         hx-target="closest .memory-row" hx-swap="outerHTML">Delete</button>
                 </div>
                 {{ end }}

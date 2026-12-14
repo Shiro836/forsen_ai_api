@@ -310,24 +310,20 @@ func (f *fakeMemory) EnqueueRecord(req memory.RecordRequest) {
 	f.recordCalls = append(f.recordCalls, req)
 }
 
-func TestExtractDialogueMemoryBlock(t *testing.T) {
-	raw := "snake and forsen talk"
-	assert.Empty(t, extractDialogueMemoryBlock(memory.Context{
-		UserMessage: "[Spoken TTS only — no markdown or *asterisks*.]\n[Viewer: bob]\n" + raw,
-	}, raw))
-	assert.Empty(t, extractDialogueMemoryBlock(memory.Context{
-		UserMessage: "[Viewer: bob]\n" + raw,
-	}, raw))
-	assert.Equal(t, "[Relevant stream memory]\n- (5m ago, Forsen) bob: hi -> Forsen: yo", extractDialogueMemoryBlock(memory.Context{
-		UserMessage: "[Relevant stream memory]\n- (5m ago, Forsen) bob: hi -> Forsen: yo\n\n[Spoken TTS only — no markdown or *asterisks*.]\n[Viewer: bob]\n" + raw,
-	}, raw))
-	assert.Equal(t, "[bob, 2m ago]\nhi\n-> yo", extractDialogueMemoryBlock(memory.Context{
+func TestContextDialogueBlock(t *testing.T) {
+	assert.Empty(t, (memory.Context{
+		UserHeader:  "[Viewer: bob]",
+		UserMessage: "[Viewer: bob]\nsnake and forsen talk",
+	}).DialogueBlock())
+	assert.Equal(t, "[Relevant stream memory]\n- (5m ago, Host) bob: hi -> Host: yo", (memory.Context{
+		NotesBlock: "[Relevant stream memory]\n- (5m ago, Host) bob: hi -> Host: yo",
+	}).DialogueBlock())
+	assert.Equal(t, "[bob, 2m ago]\nhi\n-> yo", (memory.Context{
 		ExtraTurns: []llm.Message{
 			{Role: "user", StrContent: "[bob, 2m ago]\nhi"},
 			{Role: "assistant", StrContent: "yo"},
 		},
-		UserMessage: "[Spoken TTS only — no markdown or *asterisks*.]\n[Viewer: bob]\n" + raw,
-	}, raw))
+	}).DialogueBlock())
 }
 
 func TestAgenticHandler_MemoryRetrieveAndRecord(t *testing.T) {
@@ -358,7 +354,9 @@ func TestAgenticHandler_MemoryRetrieveAndRecord(t *testing.T) {
 	}
 	mem := &fakeMemory{
 		retrieveCtx: memory.Context{
-			UserMessage: "[Relevant stream memory]\n- bob likes pasta\n\n[Spoken TTS only]\n[Viewer: viewer]\nalice and bob talk",
+			NotesBlock:  "[Relevant stream memory]\n- bob likes pasta",
+			UserHeader:  "[Viewer: viewer]",
+			UserMessage: "[Relevant stream memory]\n- bob likes pasta\n\n[Viewer: viewer]\nalice and bob talk",
 		},
 	}
 	h := NewAgenticHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), store, agentic.NewDetector(guided), agentic.NewPlanner(guided), dlg, svc)
@@ -379,11 +377,13 @@ func TestAgenticHandler_MemoryRetrieveAndRecord(t *testing.T) {
 
 	require.Len(t, mem.retrieveCalls, 1)
 	assert.Equal(t, []string{"Alice", "Bob"}, mem.retrieveCalls[0].CastNames)
+	assert.Equal(t, []uuid.UUID{idA, idB}, mem.retrieveCalls[0].CastCardIDs)
 	require.Len(t, gotMem, 2)
 	require.NotNil(t, gotMem[0])
 	assert.Equal(t, "[Relevant stream memory]\n- bob likes pasta", gotMem[0].UserMessage)
 
 	require.Len(t, mem.recordCalls, 1)
+	assert.Nil(t, mem.recordCalls[0].CardID, "multi-character skit must not attach a single CardID")
 	assert.Equal(t, "Agent BAJ", mem.recordCalls[0].Handler)
 	assert.Equal(t, "Alice, Bob", mem.recordCalls[0].CardName)
 	assert.Contains(t, mem.recordCalls[0].AIReply, "Alice: line from Alice")

@@ -68,6 +68,7 @@ type ViewerProfile struct {
 type QueryFilter struct {
 	ChannelID      uuid.UUID
 	CardID         uuid.UUID
+	CardIDs        []uuid.UUID
 	ViewerTwitchID int64
 	CrossChar      bool
 	CrossStreamer  bool
@@ -100,6 +101,7 @@ type RetrieveRequest struct {
 	BroadcasterLogin string
 	CardID           uuid.UUID
 	CardName         string
+	CastCardIDs      []uuid.UUID
 	CastNames        []string
 	ViewerTwitchID   int64
 	ViewerLogin      string
@@ -116,9 +118,12 @@ type RetrieveRequest struct {
 // so static prompt prefixes stay cached.
 type Context struct {
 	ExtraTurns     []llm.Message
+	NotesBlock     string
+	UserHeader     string
 	UserMessage    string
 	UsedEpisodeIDs []uuid.UUID
 	ImageSummary   string
+	IsInjection    bool
 }
 
 // RecordRequest is an unskipped completed turn submitted for async ingestion.

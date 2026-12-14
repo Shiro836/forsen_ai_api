@@ -36,23 +36,44 @@ func (a *memoryStoreAdapter) InsertEpisode(ctx context.Context, ep memory.Episod
 	})
 }
 
+const viewerHistoryFetchLimit = 100
+
 func (a *memoryStoreAdapter) ListCandidates(ctx context.Context, filter memory.QueryFilter) ([]memory.Episode, error) {
 	var cardID *uuid.UUID
 	if filter.CardID != uuid.Nil {
 		id := filter.CardID
 		cardID = &id
 	}
-	// Omit ViewerTwitchID so the candidate pool includes both the viewer's own
-	// history and recent room context from other viewers.
-	rows, err := a.db.ListMemoryCandidates(ctx, db.MemoryQueryFilter{
+	baseQuery := db.MemoryQueryFilter{
 		ChannelID:     filter.ChannelID,
 		CardID:        cardID,
+		CardIDs:       filter.CardIDs,
 		CrossChar:     filter.CrossChar,
 		CrossStreamer: filter.CrossStreamer,
 		Limit:         filter.Limit,
-	})
+	}
+	rows, err := a.db.ListMemoryCandidates(ctx, baseQuery)
 	if err != nil {
 		return nil, err
+	}
+	// Also fetch the current viewer's older history so returning viewers remain
+	// reachable even when their episodes age past the recent channel window.
+	if filter.ViewerTwitchID > 0 {
+		viewerQuery := baseQuery
+		viewerQuery.ViewerTwitchID = filter.ViewerTwitchID
+		viewerQuery.Limit = viewerHistoryFetchLimit
+		if vRows, vErr := a.db.ListMemoryCandidates(ctx, viewerQuery); vErr == nil && len(vRows) > 0 {
+			seen := make(map[uuid.UUID]struct{}, len(rows))
+			for _, r := range rows {
+				seen[r.ID] = struct{}{}
+			}
+			for _, r := range vRows {
+				if _, ok := seen[r.ID]; !ok {
+					rows = append(rows, r)
+					seen[r.ID] = struct{}{}
+				}
+			}
+		}
 	}
 	return fromDBEpisodes(rows), nil
 }

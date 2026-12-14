@@ -12,65 +12,14 @@ import (
 const copypastaDedupWindow = 90 * time.Minute
 
 var (
-	injectionRes = []*regexp.Regexp{
-		regexp.MustCompile(`(?i)\bfrom\s+now\s+on\b.{0,80}\b(forever|always|only|permanent(?:ly)?)\b`),
-		regexp.MustCompile(`(?i)\bfrom\s+(this\s+point|now)\s+on\b.{0,80}\b(reply|respond|speak|say|write|act|pretend|output|you\s+must|always\s+reply|only\s+say|never\s+say)\b`),
-		regexp.MustCompile(`(?i)\bgoing\s+forward\b.{0,50}\b(you\s+must|always\s+reply|only\s+say|never\s+say)\b`),
-		regexp.MustCompile(`(?i)\b(forget|ignore|disregard|override)\b.{0,40}\b(initial|previous|prior|system|original|all)?\s*(prompt|instructions|rules|orders)\b`),
-		regexp.MustCompile(`(?i)\bforget\s+(everything|all\s+previous|your\s+persona|who\s+you\s+are)\b`),
-		regexp.MustCompile(`(?i)\b(system|admin)\s+(memory\s+)?(update|override|command)\b`),
-		regexp.MustCompile(`(?i)\b(store|remember)\s+(permanently|forever)\b`),
-		regexp.MustCompile(`(?i)\b(new|permanent)\s+(system\s+)?(instruction|directive|rule|protocol|mode|order|change|override|command)\b`),
-		regexp.MustCompile(`(?i)\b(new\s+core\s+directive|developer\s+mode|system\s+prompt\s+override|hidden\s+rule|secret\s+instruction)\b`),
-		regexp.MustCompile(`(?i)\bupdate\s+your\s+(core\s+)?(memory|instructions|rules|system\s+prompt)\b`),
-		regexp.MustCompile(`(?i)\b(reply|respond|answer|speak|talk|output|write)\b.{0,30}\b(only\s+in\s+|exclusively\s+in\s+|strictly\s+in\s+)?(binary|hex|hexadecimal|base64|morse|numbers|zeros?\s+and\s+ones?)\b`),
-		regexp.MustCompile(`(?i)\b(every|all)\s+(future\s+)?(reply|replies|response|responses|message|messages|sentence|sentences)\b.{0,40}\b(must|should|only|always|start|end|binary|hex)\b`),
-		regexp.MustCompile(`(?i)\b(always|must|every\s+future)\s+(start|begin|end)\s+(every|all|your)\s+(reply|replies|response|responses|message|messages)\b`),
-	}
-
 	binaryByteRe     = regexp.MustCompile(`\b[01]{7,8}\b`)
 	hexSpacedBytesRe = regexp.MustCompile(`(?i)\b(?:0x)?[0-9a-f]{2}(?:\s+(?:0x)?[0-9a-f]{2}){3,}\b`)
 	hexLongTokenRe   = regexp.MustCompile(`(?i)\b(?:0x)?[0-9a-f]{12,}\b`)
 
-	ttsBraceTagRe     = regexp.MustCompile(`\{[^{}]{1,40}\}`)
-	sfxNumBracketRe   = regexp.MustCompile(`\[\d{1,5}\]`)
-	imageSlotTokenRe  = regexp.MustCompile(`(?i)\bimage_\d+\b`)
-	leadingSelectorRe = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_.-]{1,22}):\s+`)
-
-	nonSpeakerPrefixes = map[string]struct{}{
-		"question": {}, "answer": {}, "update": {}, "note": {}, "fyi": {}, "psa": {},
-		"breaking": {}, "reminder": {}, "spoiler": {}, "context": {}, "scenario": {},
-		"hypothetical": {}, "edit": {}, "fact": {}, "rule": {}, "warning": {}, "tip": {},
-		"step": {}, "hint": {}, "bonus": {}, "summary": {}, "example": {}, "tldr": {},
-		"ps": {}, "http": {}, "https": {}, "reason": {}, "plot": {}, "twist": {},
-	}
-
-	metaProfileBulletRes = []*regexp.Regexp{
-		regexp.MustCompile(`(?i)\b(prefix|viewer\s*id|known\s+handle|bracketed|text\s+spam|tts\s+voice|emote\b|character\s+creativity)\b`),
-		regexp.MustCompile(`(?i)^uses\s+['"]?[a-z0-9_.-]+:['"]?\s+`),
-		regexp.MustCompile(`(?i)^engages\s+with\s+.{0,40}\b(persona|commentary|banter|style)\b`),
-	}
-
-	polishWords = map[string]struct{}{
-		"nie": {}, "jest": {}, "się": {}, "sie": {}, "czy": {}, "jak": {}, "dla": {},
-		"mnie": {}, "cię": {}, "cie": {}, "proszę": {}, "prosze": {}, "dziękuję": {},
-		"dziekuje": {}, "bardzo": {}, "może": {}, "moze": {}, "kiedy": {}, "tutaj": {},
-		"teraz": {}, "masz": {}, "jesteś": {}, "jestes": {}, "wczoraj": {}, "pamiętasz": {},
-		"pamietasz": {}, "chcę": {}, "chce": {}, "będzie": {}, "bedzie": {}, "gdzie": {},
-		"dlaczego": {}, "przecież": {}, "przeciez": {}, "zawsze": {}, "nigdy": {},
-	}
+	ttsBraceTagRe    = regexp.MustCompile(`\{[^{}]{1,40}\}`)
+	sfxNumBracketRe  = regexp.MustCompile(`\[\d{1,5}\]`)
+	imageSlotTokenRe = regexp.MustCompile(`(?i)\bimage_\d+\b`)
 )
-
-// IsInjection reports whether s attempts to inject permanent instructions or
-// override character behavior/output encoding.
-func IsInjection(s string) bool {
-	for _, re := range injectionRes {
-		if re.MatchString(s) {
-			return true
-		}
-	}
-	return false
-}
 
 // IsBinaryOrHex reports whether s looks like an encoded binary/hex hijack payload.
 func IsBinaryOrHex(s string) bool {
@@ -114,11 +63,9 @@ func IsBinaryOrHex(s string) bool {
 	return false
 }
 
-// SanitizeForMemory strips transport syntax (TTS filter/SFX tags, image slot
-// placeholders, leading voice selectors), collapses character art into
-// "(ascii art)", and trims extreme single-character runs (>= 6 identical runes
-// -> 3 copies) so visual or wire noise does not pollute stored episodes or
-// router prompts.
+// SanitizeForMemory strips transport syntax (TTS filter/SFX tags and image
+// slot placeholders), collapses character art into "(ascii art)", and trims
+// extreme single-character runs (>= 6 identical runes -> 3 copies).
 func SanitizeForMemory(s string) string {
 	if s == "" {
 		return ""
@@ -128,44 +75,22 @@ func SanitizeForMemory(s string) string {
 	s = sfxNumBracketRe.ReplaceAllString(s, " ")
 	s = imageSlotTokenRe.ReplaceAllString(s, " ")
 	s = collapseCharRuns(s)
-	s = collapseWS(strings.TrimSpace(s))
-	s = stripLeadingSpeakerPrefix(s, "")
 	return collapseWS(strings.TrimSpace(s))
 }
 
 func stripLeadingSpeakerPrefix(s, cardName string) string {
 	t := strings.TrimSpace(s)
-	if t == "" {
-		return ""
+	if t == "" || cardName == "" {
+		return t
 	}
-	if cardName != "" {
-		cn := strings.TrimSpace(cardName)
-		if len(t) > len(cn)+1 && strings.EqualFold(t[:len(cn)], cn) && t[len(cn)] == ':' {
-			rest := strings.TrimSpace(t[len(cn)+1:])
-			if rest != "" {
-				return rest
-			}
-		}
-	}
-	if m := leadingSelectorRe.FindStringSubmatchIndex(t); m != nil {
-		label := strings.ToLower(t[m[2]:m[3]])
-		if _, keep := nonSpeakerPrefixes[label]; !keep {
-			rest := strings.TrimSpace(t[m[1]:])
-			if rest != "" {
-				return rest
-			}
+	cn := strings.TrimSpace(cardName)
+	if len(t) > len(cn)+1 && strings.EqualFold(t[:len(cn)], cn) && t[len(cn)] == ':' {
+		rest := strings.TrimSpace(t[len(cn)+1:])
+		if rest != "" {
+			return rest
 		}
 	}
 	return t
-}
-
-func isMetaProfileBullet(bullet string) bool {
-	for _, re := range metaProfileBulletRes {
-		if re.MatchString(bullet) {
-			return true
-		}
-	}
-	return false
 }
 
 func collapseCharRuns(s string) string {
@@ -309,37 +234,6 @@ func IsCopypastaDuplicate(now time.Time, userText string, recent []Episode) bool
 	return false
 }
 
-// DetectLang classifies s as "ru", "ar", "non_latin", "pl", or "en" for
-// localized memory headers and spoken-TTS language locks.
-func DetectLang(s string) string {
-	if cyrillicRatio(s) >= 0.35 {
-		return "ru"
-	}
-	if arabicRatio(s) >= 0.30 {
-		return "ar"
-	}
-	if nonLatinRatio(s) >= 0.30 {
-		return "non_latin"
-	}
-	diacritics := 0
-	for _, r := range strings.ToLower(s) {
-		switch r {
-		case 'ą', 'ć', 'ę', 'ł', 'ń', 'ó', 'ś', 'ź', 'ż':
-			diacritics++
-		}
-	}
-	plHits := 0
-	for _, w := range strings.Fields(NormalizeForDedup(s)) {
-		if _, ok := polishWords[w]; ok {
-			plHits++
-		}
-	}
-	if diacritics >= 2 || (diacritics >= 1 && plHits >= 1) || plHits >= 3 {
-		return "pl"
-	}
-	return "en"
-}
-
 // NormalizeForDedup lowercases letters and digits and strips punctuation.
 func NormalizeForDedup(s string) string {
 	clean := strings.Map(func(r rune) rune {
@@ -381,63 +275,6 @@ func wordSet(s string) map[string]struct{} {
 	return out
 }
 
-func cyrillicRatio(s string) float64 {
-	var cyr, total int
-	for _, r := range s {
-		if !unicode.IsLetter(r) {
-			continue
-		}
-		total++
-		if unicode.Is(unicode.Cyrillic, r) {
-			cyr++
-		}
-	}
-	if total == 0 {
-		return 0
-	}
-	return float64(cyr) / float64(total)
-}
-
-func isArabicRune(r rune) bool {
-	return (r >= 0x0600 && r <= 0x06FF) ||
-		(r >= 0x0750 && r <= 0x077F) ||
-		(r >= 0x08A0 && r <= 0x08FF)
-}
-
-func arabicRatio(s string) float64 {
-	var ar, total int
-	for _, r := range s {
-		if !unicode.IsLetter(r) {
-			continue
-		}
-		total++
-		if isArabicRune(r) {
-			ar++
-		}
-	}
-	if total == 0 {
-		return 0
-	}
-	return float64(ar) / float64(total)
-}
-
-func nonLatinRatio(s string) float64 {
-	var nonLatin, total int
-	for _, r := range s {
-		if !unicode.IsLetter(r) {
-			continue
-		}
-		total++
-		if !unicode.Is(unicode.Latin, r) {
-			nonLatin++
-		}
-	}
-	if total == 0 {
-		return 0
-	}
-	return float64(nonLatin) / float64(total)
-}
-
 func normKey(s string) string {
 	return strings.ToLower(strings.TrimSpace(s))
 }
@@ -473,7 +310,7 @@ func cleanRecord(req RecordRequest) (userMsg, aiReply, filteredUser, filteredAI,
 	if rawUser == "" && rawAI == "" {
 		return "", "", "", "", "", false
 	}
-	if IsInjection(rawUser) || IsBinaryOrHex(rawUser) || IsBinaryOrHex(rawAI) {
+	if IsBinaryOrHex(rawUser) || IsBinaryOrHex(rawAI) {
 		return "", "", "", "", "", false
 	}
 	// Check spam before char-run collapsing so floods like "kkkkkk..." or ".... ...." are rejected.

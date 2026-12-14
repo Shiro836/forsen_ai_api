@@ -72,11 +72,14 @@ func TestMemoryPanelSafeDisplayAndRendering(t *testing.T) {
 	ep1ID := uuid.MustParse("11111111-1111-1111-1111-111111111111")
 	ep2ID := uuid.MustParse("22222222-2222-2222-2222-222222222222")
 
+	card1ID := uuid.MustParse("33333333-3333-3333-3333-333333333333")
 	data := buildMemoryPanelData(
 		77,
 		"forsen",
 		[]db.MemoryViewerProfile{
 			{
+				CardID:         card1ID,
+				CardName:       "Forsen",
 				ViewerTwitchID: 9001,
 				ViewerLogin:    "regular_baj",
 				TurnCount:      1,
@@ -130,7 +133,7 @@ func TestMemoryPanelSafeDisplayAndRendering(t *testing.T) {
 		`memory-refresh from:body`,
 		`hx-post="/control/77/memory/clear"`,
 		`hx-confirm="Clear all saved AI memories and viewer profiles for this channel?"`,
-		`hx-delete="/control/77/memory/viewers/9001"`,
+		`hx-delete="/control/77/memory/viewers/9001?card_id=` + card1ID.String() + `"`,
 		`hx-delete="/control/77/memory/episodes/` + ep1ID.String() + `"`,
 		`hx-target="closest .memory-row"`,
 		`hx-swap="outerHTML"`,

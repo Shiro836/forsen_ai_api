@@ -251,11 +251,7 @@ func (h *AIHandler) Handle(ctx context.Context, input InteractionInput, eventWri
 	if memRetrieved {
 		userMsg := memCtx.UserMessage
 		if imagesProcessed && updatedMessage != ttsUserMsg {
-			if ttsUserMsg != "" && strings.HasSuffix(userMsg, ttsUserMsg) {
-				userMsg = userMsg[:len(userMsg)-len(ttsUserMsg)] + updatedMessage
-			} else if imgNote != "" {
-				userMsg = userMsg + "\n" + imgNote
-			}
+			userMsg = memCtx.WithMessage(updatedMessage)
 		}
 		llmMem = &llm.MemoryContext{
 			ExtraTurns:  memCtx.ExtraTurns,
@@ -326,7 +322,8 @@ func (h *AIHandler) Handle(ctx context.Context, input InteractionInput, eventWri
 	}
 
 	if h.mem != nil && !input.SkipMemory && !input.State.IsSkipped(msgID) && ctx.Err() == nil &&
-		input.Broadcaster != nil && input.Character != nil && input.UserSettings.MemoryEnabled() {
+		input.Broadcaster != nil && input.Character != nil && input.UserSettings.MemoryEnabled() &&
+		!(memRetrieved && memCtx.IsInjection) {
 		handlerLabel := input.HandlerLabel
 		if handlerLabel == "" {
 			handlerLabel = "AI"

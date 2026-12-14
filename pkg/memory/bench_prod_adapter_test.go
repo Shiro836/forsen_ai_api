@@ -37,9 +37,20 @@ type countingGuidedClient struct {
 	outputTokens atomic.Int64
 }
 
+func approxMessagesTokens(messages []llm.Message) int {
+	chars := 0
+	for _, m := range messages {
+		chars += len(m.StrContent)
+		for _, c := range m.Content {
+			chars += len(c.Text)
+		}
+	}
+	return chars / 4
+}
+
 func (c *countingGuidedClient) AskGuided(ctx context.Context, messages []llm.Message, schema json.RawMessage, temperature float64) (string, error) {
 	c.calls.Add(1)
-	c.promptTokens.Add(int64(auxApproxMessagesTokens(messages)))
+	c.promptTokens.Add(int64(approxMessagesTokens(messages)))
 	out, err := c.inner.AskGuided(ctx, messages, schema, temperature)
 	if err == nil {
 		c.outputTokens.Add(int64(len(out) / 4))
@@ -439,8 +450,8 @@ func (s *prodServiceStrategy) Reset() {
 		URL:         baseURL,
 		AccessToken: "local",
 		Model:       model,
-		MaxTokens:   auxDefaultMaxTokens,
-		Timeout:     auxDefaultTimeout,
+		MaxTokens:   512,
+		Timeout:     60 * time.Second,
 	})
 
 	s.store = newBenchMemStore()

@@ -24,6 +24,8 @@ type memoryPanelData struct {
 
 type memoryViewerItem struct {
 	ViewerTwitchID int64
+	CardID         string
+	CardName       string
 	ViewerLogin    string
 	TurnCount      int
 	TurnsLabel     string
@@ -80,7 +82,15 @@ func (api *API) deleteMemoryViewer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid viewer id", http.StatusBadRequest)
 		return
 	}
-	if err := api.db.DeleteMemoryViewerProfile(r.Context(), target.ID, viewerID); err != nil {
+	var cardID uuid.UUID
+	if rawCardID := strings.TrimSpace(r.URL.Query().Get("card_id")); rawCardID != "" {
+		cardID, err = uuid.Parse(rawCardID)
+		if err != nil {
+			http.Error(w, "invalid card id", http.StatusBadRequest)
+			return
+		}
+	}
+	if err := api.db.DeleteMemoryViewerProfile(r.Context(), target.ID, cardID, viewerID); err != nil {
 		api.logger.Error("delete memory viewer profile failed", "err", err, "channel_id", target.ID, "viewer_twitch_id", viewerID)
 		http.Error(w, "failed to delete viewer profile", http.StatusInternalServerError)
 		return
@@ -140,8 +150,14 @@ func buildMemoryPanelData(twitchUserID int, query string, viewers []db.MemoryVie
 		if login == "" {
 			login = strconv.FormatInt(v.ViewerTwitchID, 10)
 		}
+		var cardIDStr string
+		if v.CardID != uuid.Nil {
+			cardIDStr = v.CardID.String()
+		}
 		item := memoryViewerItem{
 			ViewerTwitchID: v.ViewerTwitchID,
+			CardID:         cardIDStr,
+			CardName:       v.CardName,
 			ViewerLogin:    login,
 			TurnCount:      v.TurnCount,
 			TurnsLabel:     strconv.Itoa(v.TurnCount) + plural(v.TurnCount, " turn", " turns"),

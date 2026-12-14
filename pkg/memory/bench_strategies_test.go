@@ -17,17 +17,6 @@ func defaultBenchStrategies() []MemoryStrategy {
 		&m0Stateless{},
 		&m0bRequester{},
 		newM1SlidingEpisodic(),
-		newHybridRAGTimeStrategy(),
-		newDistilledStrategy("local"),
-		newDistilledStrategy("deepseek"),
-		newObservationalMastraStrategy("local"),
-		newJevKarpoHybridStrategy(),
-		newJevKarpoV2Strategy(),
-		newAgenticRouterStrategy("local"),
-		newAgenticRouterStrategy("deepseek"),
-		newHybridAgenticStrategy("local", true),
-		newHybridAgenticStrategy("deepseek", true),
-		newHybridAgenticStrategy("deepseek", false),
 		newProdServiceStrategy(),
 	}
 }
@@ -40,28 +29,6 @@ func newStrategyByName(name string) MemoryStrategy {
 		return &m0bRequester{}
 	case "m1_sliding_episodic":
 		return newM1SlidingEpisodic()
-	case "m2_hybrid_rag_time":
-		return newHybridRAGTimeStrategy()
-	case "m3_distilled_local":
-		return newDistilledStrategy("local")
-	case "m3_distilled_deepseek":
-		return newDistilledStrategy("deepseek")
-	case "m4_observational_mastra":
-		return newObservationalMastraStrategy("local")
-	case "m5_jev_karpo_hybrid":
-		return newJevKarpoHybridStrategy()
-	case "m6_jev_karpo_v2":
-		return newJevKarpoV2Strategy()
-	case "m7_agentic_local":
-		return newAgenticRouterStrategy("local")
-	case "m7_agentic_deepseek":
-		return newAgenticRouterStrategy("deepseek")
-	case "m8_hybrid_agentic_local":
-		return newHybridAgenticStrategy("local", true)
-	case "m8_hybrid_agentic_deepseek":
-		return newHybridAgenticStrategy("deepseek", true)
-	case "m8_lexical_agentic_deepseek":
-		return newHybridAgenticStrategy("deepseek", false)
 	case "prod_service":
 		return newProdServiceStrategy()
 	default:

@@ -359,9 +359,18 @@ func TestContainersMemory(t *testing.T) {
 		t.Fatalf("prune touched chB: %v, err=%v", chBEps, err)
 	}
 
-	// Delete viewer profile + ClearChannelMemory.
-	if err := database.DeleteMemoryViewerProfile(ctx, chA, 5001); err != nil {
-		t.Fatalf("delete profile: %v", err)
+	// Delete a single card's viewer profile without touching other cards, then ClearChannelMemory.
+	if err := database.DeleteMemoryViewerProfile(ctx, chA, card1, 5001); err != nil {
+		t.Fatalf("delete profile for card1: %v", err)
+	}
+	if p1, err := database.GetMemoryViewerProfile(ctx, chA, card1, 5001, false); err != nil || p1 != nil {
+		t.Fatalf("expected card1 profile deleted, got %+v err=%v", p1, err)
+	}
+	if p2, err := database.GetMemoryViewerProfile(ctx, chA, card2, 5001, false); err != nil || p2 == nil {
+		t.Fatalf("expected card2 profile preserved, got %+v err=%v", p2, err)
+	}
+	if err := database.DeleteMemoryViewerProfile(ctx, chA, uuid.Nil, 5001); err != nil {
+		t.Fatalf("delete remaining profiles for viewer 5001: %v", err)
 	}
 	if _, err := database.IncrementMemoryViewerTurnCount(ctx, chA, card2, 5002, "eg_enjoyer"); err != nil {
 		t.Fatal(err)

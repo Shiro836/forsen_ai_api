@@ -125,9 +125,14 @@ func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eve
 	} else {
 		leadCard := charCardsSlice[0]
 		var castNames []string
+		var castIDs []uuid.UUID
 		if len(charCardsSlice) >= 2 {
 			castNames = make([]string, len(charNames))
 			copy(castNames, charNames)
+			castIDs = make([]uuid.UUID, 0, len(charCardsSlice))
+			for _, card := range charCardsSlice {
+				castIDs = append(castIDs, card.ID)
+			}
 		}
 		go func() {
 			defer tools.LogPanic(logger, "agentic memory retrieve")
@@ -139,6 +144,7 @@ func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eve
 				BroadcasterLogin: broadcasterLogin,
 				CardID:           leadCard.ID,
 				CardName:         leadCard.Name,
+				CastCardIDs:      castIDs,
 				CastNames:        castNames,
 				ViewerTwitchID:   int64(input.TwitchUserID),
 				ViewerLogin:      input.Requester,
@@ -185,7 +191,7 @@ func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eve
 			ExtraTurns:  memCtx.ExtraTurns,
 			UserMessage: memCtx.UserMessage,
 		}
-		if memBlock := extractDialogueMemoryBlock(memCtx, input.Message); memBlock != "" {
+		if memBlock := memCtx.DialogueBlock(); memBlock != "" {
 			dialogueMem = &llm.MemoryContext{UserMessage: memBlock}
 		}
 	}
@@ -272,7 +278,8 @@ func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eve
 	}
 
 	if h.mem != nil && !input.SkipMemory && !input.State.IsSkipped(msgUUID) && ctx.Err() == nil &&
-		input.Broadcaster != nil && len(history) > 0 && input.UserSettings.MemoryEnabled() {
+		input.Broadcaster != nil && len(history) > 0 && input.UserSettings.MemoryEnabled() &&
+		!(memRetrieved && memCtx.IsInjection) {
 		var rawTranscript strings.Builder
 		for i, tr := range history {
 			if i > 0 {
@@ -284,19 +291,36 @@ func (h *AgenticHandler) Handle(ctx context.Context, input InteractionInput, eve
 		for i, n := range charNames {
 			trimmedNames[i] = strings.TrimSpace(n)
 		}
-		cardID := firstCard.ID
+		// Only attach CardID for single-character turns; multi-character scenes
+		// stay unattributed to a single card so they do not pollute solo profiles.
+		var recordCardID *uuid.UUID
+		if len(charCardsSlice) == 1 {
+			id := firstCard.ID
+			recordCardID = &id
+		}
+		filteredUserMsg := input.Message
+		reqHit := false
+		if h.service != nil {
+			if reqRun, fErr := h.service.filterSpans(ctx, input.UserSettings, input.Message, skipLLMFilter); fErr == nil {
+				reqSpans := reqRun.Spans()
+				reqHit = len(reqSpans) > 0
+				filteredUserMsg = textfilter.Censor(input.Message, reqSpans, "(filtered)")
+			} else {
+				logger.Warn("agentic request filter for memory record failed", "err", fErr)
+			}
+		}
 		h.mem.EnqueueRecord(memory.RecordRequest{
 			ChannelID:       input.Broadcaster.ID,
-			CardID:          &cardID,
+			CardID:          recordCardID,
 			CardName:        strings.Join(trimmedNames, ", "),
 			ViewerTwitchID:  int64(input.TwitchUserID),
 			ViewerLogin:     input.Requester,
 			Handler:         "Agent BAJ",
 			UserMsg:         input.Message,
 			AIReply:         rawTranscript.String(),
-			FilteredUserMsg: input.Message,
+			FilteredUserMsg: filteredUserMsg,
 			FilteredAIReply: strings.Join(filteredHistory, "\n"),
-			FilterHit:       anyFilterHit,
+			FilterHit:       anyFilterHit || reqHit,
 		})
 	}
 
@@ -420,45 +444,6 @@ func (h *AgenticHandler) filterTurn(ctx context.Context, userSettings *db.UserSe
 	recordFilter(ctx, run, nil)
 	spans := run.Spans()
 	return textfilter.Censor(text, spans, "(filtered)"), len(spans) > 0, nil
-}
-
-// extractDialogueMemoryBlock pulls only the memory notes and recent-turn context
-// out of mem so multi-character DialogueScene prompts do not repeat the viewer's
-// scenario line.
-func extractDialogueMemoryBlock(mem memory.Context, rawMsg string) string {
-	var parts []string
-
-	if len(mem.ExtraTurns) > 0 {
-		for i := 0; i < len(mem.ExtraTurns); i += 2 {
-			u := strings.TrimSpace(mem.ExtraTurns[i].StrContent)
-			if i+1 < len(mem.ExtraTurns) {
-				a := strings.TrimSpace(mem.ExtraTurns[i+1].StrContent)
-				if u != "" && a != "" {
-					parts = append(parts, u+"\n-> "+a)
-				} else if u != "" {
-					parts = append(parts, u)
-				}
-			} else if u != "" {
-				parts = append(parts, u)
-			}
-		}
-	}
-
-	if msg := strings.TrimSpace(mem.UserMessage); msg != "" {
-		raw := strings.TrimSpace(rawMsg)
-		if raw != "" && strings.HasSuffix(msg, raw) {
-			prefix := msg[:len(msg)-len(raw)]
-			if idx := strings.LastIndex(prefix, "\n\n"); idx > 0 {
-				if notes := strings.TrimSpace(prefix[:idx]); notes != "" {
-					parts = append(parts, notes)
-				}
-			}
-		} else if len(mem.ExtraTurns) == 0 {
-			parts = append(parts, msg)
-		}
-	}
-
-	return strings.Join(parts, "\n\n")
 }
 
 func stripCI(prefix, msg string) string {
