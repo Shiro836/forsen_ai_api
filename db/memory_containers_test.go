@@ -312,9 +312,9 @@ func TestContainersMemory(t *testing.T) {
 		t.Fatalf("after explicit upsert: %+v, err=%v", prof, err)
 	}
 
-	// List viewer profiles with search includes last_used_at.
+	// List viewer profiles with search includes last_used_at and joined card name.
 	profiles, err := database.ListMemoryViewerProfiles(ctx, chA, "CATS", 10)
-	if err != nil || len(profiles) != 1 || profiles[0].ViewerTwitchID != 5001 || profiles[0].LastUsedAt == nil || !profiles[0].LastUsedAt.Equal(profUsedAt) {
+	if err != nil || len(profiles) != 1 || profiles[0].ViewerTwitchID != 5001 || profiles[0].CardName == "" || profiles[0].LastUsedAt == nil || !profiles[0].LastUsedAt.Equal(profUsedAt) {
 		t.Fatalf("list profiles search: %+v, err=%v", profiles, err)
 	}
 
@@ -360,6 +360,15 @@ func TestContainersMemory(t *testing.T) {
 	}
 
 	// Delete a single card's viewer profile without touching other cards, then ClearChannelMemory.
+	if err := database.UpsertMemoryViewerProfile(ctx, &MemoryViewerProfile{
+		ChannelID:      chA,
+		CardID:         card2,
+		ViewerTwitchID: 5001,
+		ViewerLogin:    "baj_one_renamed",
+		Facts:          []string{"likes card2"},
+	}); err != nil {
+		t.Fatalf("seed card2 profile for 5001: %v", err)
+	}
 	if err := database.DeleteMemoryViewerProfile(ctx, chA, card1, 5001); err != nil {
 		t.Fatalf("delete profile for card1: %v", err)
 	}
