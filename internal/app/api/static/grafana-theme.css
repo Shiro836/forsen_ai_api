@@ -1,0 +1,167 @@
+:root {
+  --baj-canvas: #0f172a;
+  --baj-panel: #151f34;
+  --baj-panel-top: #1a2640;
+  --baj-elevated: #1e293b;
+  --baj-hover: #28354d;
+  --baj-border: rgba(248, 250, 252, 0.08);
+  --baj-border-btn: #334155;
+  --baj-text: #e2e8f0;
+  --baj-text-secondary: #cbd5e1;
+  --baj-text-muted: #94a3b8;
+  --baj-accent: #a970ff;
+  --baj-accent-soft: rgba(169, 112, 255, 0.16);
+  --baj-accent-border: rgba(169, 112, 255, 0.55);
+  --baj-shadow: 0 4px 18px -6px rgba(2, 6, 23, 0.55);
+  --baj-scrollbar: #a970ff;
+  color-scheme: dark;
+  accent-color: var(--baj-accent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--baj-scrollbar) transparent;
+}
+
+html:has(body.theme-light),
+body.theme-light {
+  --baj-canvas: #ffffff;
+  --baj-panel: #f8fafc;
+  --baj-panel-top: #ffffff;
+  --baj-elevated: #ffffff;
+  --baj-hover: #f1f5f9;
+  --baj-border: rgba(15, 23, 42, 0.10);
+  --baj-border-btn: #cbd5e1;
+  --baj-text: #0f172a;
+  --baj-text-secondary: #334155;
+  --baj-text-muted: #64748b;
+  --baj-accent: #9146ff;
+  --baj-accent-soft: rgba(145, 70, 255, 0.10);
+  --baj-accent-border: rgba(145, 70, 255, 0.55);
+  --baj-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.10);
+  --baj-scrollbar: #8d8d8d;
+  color-scheme: light;
+}
+
+html,
+body {
+  background-color: var(--baj-canvas) !important;
+  color: var(--baj-text) !important;
+  scrollbar-width: thin;
+  scrollbar-color: var(--baj-scrollbar) transparent;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--baj-scrollbar) transparent;
+}
+
+@supports not (scrollbar-color: auto) {
+  html,
+  body,
+  * {
+    scrollbar-width: auto;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--baj-scrollbar);
+    border-radius: 4px;
+  }
+}
+
+::selection {
+  background: var(--baj-accent);
+  color: #ffffff;
+}
+
+.preloader {
+  background-color: var(--baj-canvas);
+}
+
+[data-testid="public-dashboard-scene-page"] > :first-child {
+  background: color-mix(in oklab, var(--baj-canvas) 88%, transparent) !important;
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--baj-border);
+}
+
+[data-testid="public-dashboard-footer"] {
+  background-color: var(--baj-canvas) !important;
+  border-top: 1px solid var(--baj-border);
+  color: var(--baj-text-muted) !important;
+}
+
+[data-testid="public-dashboard-footer"] a {
+  color: var(--baj-text-muted) !important;
+  transition: color 0.15s ease;
+}
+
+[data-testid="public-dashboard-footer"] a:hover {
+  color: var(--baj-accent) !important;
+}
+
+[class*="-toolbar-button"] {
+  background-color: var(--baj-elevated) !important;
+  border: 1px solid var(--baj-border-btn) !important;
+  color: var(--baj-text) !important;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+[class*="-toolbar-button"]:hover {
+  background-color: var(--baj-hover) !important;
+  border-color: var(--baj-accent) !important;
+  color: var(--baj-text) !important;
+}
+
+[class*="-toolbar-button"]:focus-visible {
+  outline: 2px solid var(--baj-accent) !important;
+  outline-offset: 1px;
+}
+
+[data-testid*="dashboard-row-title-"] {
+  color: var(--baj-text-secondary) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.01em;
+  transition: color 0.15s ease;
+}
+
+[data-testid*="dashboard-row-title-"]:hover {
+  color: var(--baj-accent) !important;
+}
+
+[data-testid*="dashboard-row-title-"] svg {
+  color: var(--baj-accent);
+}
+
+section[class*="-panel-container"] {
+  background: linear-gradient(180deg, var(--baj-panel-top) 0%, var(--baj-panel) 100%) !important;
+  border: 1px solid var(--baj-border) !important;
+  border-radius: 6px !important;
+  box-shadow: var(--baj-shadow);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+section[class*="-panel-container"]:hover {
+  border-color: var(--baj-accent-border) !important;
+  box-shadow: var(--baj-shadow), 0 0 0 1px var(--baj-accent-soft);
+}
+
+[class*="-panel-title"] h2,
+[class*="-panel-title"] {
+  color: var(--baj-text) !important;
+  font-weight: 600;
+}
+
+[class*="-LegendLabel"] {
+  color: var(--baj-text-secondary) !important;
+  transition: color 0.15s ease;
+}
+
+[class*="-LegendLabel"]:hover {
+  color: var(--baj-accent) !important;
+}

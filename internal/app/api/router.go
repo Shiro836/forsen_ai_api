@@ -6,7 +6,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"net/http/httputil"
 	"net/url"
 	"os"
 	"os/exec"
@@ -177,7 +176,7 @@ func (api *API) NewRouter() *chi.Mux {
 
 		// Grafana reverse proxy
 		grafanaURL, _ := url.Parse("http://localhost:2999")
-		proxy := httputil.NewSingleHostReverseProxy(grafanaURL)
+		proxy := newGrafanaProxy(grafanaURL)
 		router.HandleFunc("/grafana*", func(w http.ResponseWriter, r *http.Request) {
 			proxy.ServeHTTP(w, r)
 		})

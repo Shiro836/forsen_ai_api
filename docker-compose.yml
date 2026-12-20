@@ -76,6 +76,7 @@ services:
       - GF_SERVER_ROOT_URL=https://forsen.fun/grafana/
       - GF_SERVER_SERVE_FROM_SUB_PATH=true
       - GF_FEATURE_TOGGLES_ENABLE=publicDashboards
+      - GF_USERS_DEFAULT_THEME=sapphiredusk
       - GF_SECURITY_ALLOW_EMBEDDING=true
       - GF_INSTALL_PLUGINS=grafana-clickhouse-datasource
     volumes:

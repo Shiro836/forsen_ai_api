@@ -167,6 +167,9 @@
                 const meta = document.querySelector('meta[name="color-scheme"]');
                 if (meta) meta.content = dark ? "dark light" : "light dark";
                 document.cookie = "theme=" + (dark ? "dark" : "light") + " ; expires=Fri, 31 Dec 9999 23:59:59 GMT ; path=/ ;";
+                document.querySelectorAll('iframe[src*="/grafana/public-dashboards/"]').forEach(function (frame) {
+                    frame.src = frame.src;
+                });
             }
             // A CSS transition on every element re-resolves the whole tree each frame
             // (~200ms/frame on the characters page); a view transition crossfades two
