@@ -16,9 +16,9 @@ import (
 // on the JSON socket, so a stalled audio pipe can never delay a skip.
 func (api *API) wsAudioHandler(w http.ResponseWriter, r *http.Request) {
 	twitchLogin := chi.URLParam(r, "twitch_login")
-	if len(twitchLogin) == 0 {
-		w.WriteHeader(http.StatusBadRequest)
-		_, _ = w.Write([]byte("missing twitch login"))
+	if !validTwitchLogin(twitchLogin) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("user not found"))
 		return
 	}
 

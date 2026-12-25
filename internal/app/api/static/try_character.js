@@ -8,16 +8,31 @@
     let audioContext = null;
     let player = null;
     let characterID = null;
+    let watchdogTimer = null;
+    let reconnectTimer = null;
+    let lastMessageAt = 0;
+    const silentLimitMs = 15000;
 
     // Per-track audio kept for the download links: track_id -> { msgId, text, chunks }
     const trackBuffers = new Map();
     let downloadEntries = [];
 
+    function detachAndClose() {
+        clearInterval(watchdogTimer);
+        watchdogTimer = null;
+        if (!ws) return;
+        ws.onopen = null;
+        ws.onmessage = null;
+        ws.onerror = null;
+        ws.onclose = null;
+        try { ws.close(); } catch (e) { }
+        ws = null;
+    }
+
     function cleanup() {
-        if (ws) {
-            ws.close();
-            ws = null;
-        }
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+        detachAndClose();
         if (player) {
             player.destroy();
             player = null;
@@ -272,6 +287,31 @@
     function connect(agenticMode, universalMode, universalAIMode) {
         if (!characterID && !agenticMode && !universalMode && !universalAIMode) return;
 
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+        detachAndClose();
+
+        function handleDisconnect() {
+            detachAndClose();
+            setButtonsEnabled(false);
+            const stopBtn = document.getElementById("stop_button");
+            if (stopBtn) stopBtn.disabled = false;
+
+            const container = document.getElementById('tab-content');
+            const currentContainer = container?.querySelector('[data-try-page="true"]');
+            if (!currentContainer) return;
+
+            if (agenticMode && currentContainer.dataset.agenticMode === "true") {
+                reconnectTimer = setTimeout(() => connect(true, false, false), 1000);
+            } else if (universalMode && currentContainer.dataset.universalMode === "true") {
+                reconnectTimer = setTimeout(() => connect(false, true, false), 1000);
+            } else if (universalAIMode && currentContainer.dataset.universalAiMode === "true") {
+                reconnectTimer = setTimeout(() => connect(false, false, true), 1000);
+            } else if (currentContainer.dataset.characterId === characterID) {
+                reconnectTimer = setTimeout(() => connect(false, false, false), 1000);
+            }
+        }
+
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         let wsUrl;
         if (agenticMode) {
@@ -284,39 +324,33 @@
             wsUrl = `${protocol}//${window.location.host}/ws/characters/${characterID}/try`;
         }
 
+        lastMessageAt = Date.now();
+        watchdogTimer = setInterval(function () {
+            if (Date.now() - lastMessageAt > silentLimitMs) {
+                console.warn('try socket silent timeout, reconnecting');
+                handleDisconnect();
+            }
+        }, 3000);
+
         ws = new WebSocket(wsUrl);
         ws.binaryType = 'arraybuffer';
 
         ws.onopen = function () {
+            lastMessageAt = Date.now();
             console.log('try socket open');
             setButtonsEnabled(true);
         };
 
         ws.onerror = function () {
-            try { ws.close(); } catch (e) { }
+            handleDisconnect();
         };
 
         ws.onclose = function () {
-            setButtonsEnabled(false);
-            const stopBtn = document.getElementById("stop_button");
-            if (stopBtn) stopBtn.disabled = false;
-
-            const container = document.getElementById('tab-content');
-            const currentContainer = container?.querySelector('[data-try-page="true"]');
-            if (!currentContainer) return;
-
-            if (agenticMode && currentContainer.dataset.agenticMode === "true") {
-                setTimeout(() => connect(true, false, false), 1000);
-            } else if (universalMode && currentContainer.dataset.universalMode === "true") {
-                setTimeout(() => connect(false, true, false), 1000);
-            } else if (universalAIMode && currentContainer.dataset.universalAiMode === "true") {
-                setTimeout(() => connect(false, false, true), 1000);
-            } else if (currentContainer.dataset.characterId === characterID) {
-                setTimeout(() => connect(false, false, false), 1000);
-            }
+            handleDisconnect();
         };
 
         ws.onmessage = function (event) {
+            lastMessageAt = Date.now();
             const bytes = new Uint8Array(event.data);
             if (bytes.length === 0) return;
 

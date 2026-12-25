@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
 	"net/http"
 	"sync"
 	"time"
@@ -19,42 +18,63 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-func (api *API) obsOverlay(r *http.Request) template.HTML {
+func validTwitchLogin(s string) bool {
+	if len(s) == 0 || len(s) > 64 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		isLetter := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+		isDigit := c >= '0' && c <= '9'
+		if !isLetter && !isDigit && c != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+func writeOverlayError(w http.ResponseWriter, code int, msg string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(code)
+	_, _ = w.Write([]byte(getHtml("error.html", &htmlErr{
+		ErrorCode:    code,
+		ErrorMessage: msg,
+	})))
+}
+
+func (api *API) obsOverlay(w http.ResponseWriter, r *http.Request) {
 	twitchLogin := chi.URLParam(r, "twitch_login")
-	if len(twitchLogin) == 0 {
-		return getHtml("error.html", &htmlErr{
-			ErrorCode:    http.StatusBadRequest,
-			ErrorMessage: "missing twitch login",
-		})
+	if !validTwitchLogin(twitchLogin) {
+		writeOverlayError(w, http.StatusNotFound, "not found")
+		return
 	}
 
 	twitchUser, err := api.db.GetUserByTwitchLogin(r.Context(), twitchLogin)
 	if err != nil {
-		return getHtml("error.html", &htmlErr{
-			ErrorCode:    http.StatusNotFound,
-			ErrorMessage: "user not found" + err.Error(),
-		})
+		if db.ErrCode(err) == db.ErrCodeNoRows {
+			writeOverlayError(w, http.StatusNotFound, "user not found")
+			return
+		}
+		writeOverlayError(w, http.StatusInternalServerError, "failed to load user")
+		return
 	}
 
 	if hasPerm, _, err := api.db.HasPermission(r.Context(), twitchUser.TwitchUserID, db.PermissionStreamer); err != nil {
-		return getHtml("error.html", &htmlErr{
-			ErrorCode:    http.StatusInternalServerError,
-			ErrorMessage: "failed to check permission",
-		})
+		writeOverlayError(w, http.StatusInternalServerError, "failed to check permission")
+		return
 	} else if !hasPerm {
-		return getHtml("error.html", &htmlErr{
-			ErrorCode:    http.StatusForbidden,
-			ErrorMessage: twitchLogin + " doesn't have permission",
-		})
+		writeOverlayError(w, http.StatusForbidden, twitchLogin+" doesn't have permission")
+		return
 	}
 
-	return getHtml("obs_overlay.html", struct {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = w.Write([]byte(getHtml("obs_overlay.html", struct {
 		TwitchLogin string
 		JSVersion   string
 	}{
 		TwitchLogin: twitchLogin,
 		JSVersion:   overlayJSVersion(),
-	})
+	})))
 }
 
 // overlayJSVersion is a content hash of every overlay asset; the script and
@@ -86,9 +106,9 @@ type obsAction struct {
 
 func (api *API) wsHandler(w http.ResponseWriter, r *http.Request) {
 	twitchLogin := chi.URLParam(r, "twitch_login")
-	if len(twitchLogin) == 0 {
-		w.WriteHeader(http.StatusBadRequest)
-		_, _ = w.Write([]byte("missing twitch login"))
+	if !validTwitchLogin(twitchLogin) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte("user not found"))
 
 		return
 	}

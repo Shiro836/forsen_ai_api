@@ -223,7 +223,7 @@ func (api *API) NewRouter() *chi.Mux {
 
 			// START No perms routes
 
-			router.Get("/{twitch_login}", api.elemNoPermissions(api.obsOverlay))
+			router.Get("/{twitch_login}", api.obsOverlay)
 			router.Get("/ws/{twitch_login}", api.wsHandler) // permission is checked based on param cuz there is no auth cookie in obs
 			router.Get("/ws-audio/{twitch_login}", api.wsAudioHandler)
 

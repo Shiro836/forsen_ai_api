@@ -81,6 +81,10 @@ async function pageReady() {
     let controlWs = null;
     let audioWs = null;
     let resetting = false;
+    let watchdogTimer = null;
+    let lastControlAt = 0;
+    let lastAudioAt = 0;
+    const silentLimitMs = 15000;
 
     let showImages = false;
     let currentImageURLs = [];
@@ -272,9 +276,23 @@ async function pageReady() {
         }
     }
 
+    function detachAndClose(sock) {
+        if (!sock) return;
+        // Chromium can take up to 60s to fire onclose on a half-open socket,
+        // which would otherwise reset the newly established reconnect.
+        sock.onopen = null;
+        sock.onmessage = null;
+        sock.onerror = null;
+        sock.onclose = null;
+        try { sock.close(); } catch (e) { }
+    }
+
     function fullReset() {
         if (resetting) return;
         resetting = true;
+
+        clearInterval(watchdogTimer);
+        watchdogTimer = null;
 
         player.reset();
         shownImages.clear();
@@ -283,8 +301,8 @@ async function pageReady() {
         skipHandler = null;
         showImagesHandler = null;
 
-        try { if (controlWs) controlWs.close(); } catch (e) { }
-        try { if (audioWs) audioWs.close(); } catch (e) { }
+        detachAndClose(controlWs);
+        detachAndClose(audioWs);
         controlWs = null;
         audioWs = null;
 
@@ -298,10 +316,24 @@ async function pageReady() {
         const base = `wss://${window.location.host}`;
         const path = window.location.pathname;
 
+        const now = Date.now();
+        lastControlAt = now;
+        lastAudioAt = now;
+        clearInterval(watchdogTimer);
+        watchdogTimer = setInterval(() => {
+            if (resetting) return;
+            const t = Date.now();
+            if (t - lastControlAt > silentLimitMs || t - lastAudioAt > silentLimitMs) {
+                console.warn('overlay socket silent timeout, resetting');
+                fullReset();
+            }
+        }, 3000);
+
         controlWs = new WebSocket(`${base}/ws${path}`);
         controlWs.binaryType = 'arraybuffer';
 
         controlWs.onopen = () => {
+            lastControlAt = Date.now();
             console.log('control socket open');
             // msg_id pins the action to what is audibly playing: the server's
             // notion of "current" can already be the next message while the
@@ -314,6 +346,7 @@ async function pageReady() {
             };
         };
         controlWs.onmessage = (event) => {
+            lastControlAt = Date.now();
             try {
                 const decoded = decoder.decode(new Uint8Array(event.data));
                 handleControlEvent(JSON.parse(decoded));
@@ -331,9 +364,11 @@ async function pageReady() {
         audioWs.binaryType = 'arraybuffer';
 
         audioWs.onopen = () => {
+            lastAudioAt = Date.now();
             console.log('audio socket open');
         };
         audioWs.onmessage = (event) => {
+            lastAudioAt = Date.now();
             try {
                 player.handleFrame(event.data);
             } catch (e) {

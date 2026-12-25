@@ -86,6 +86,9 @@
         var decoder = new TextDecoder('utf-8');
         var ws = null;
         var reconnectTimer = null;
+        var watchdogTimer = null;
+        var lastMessageAt = 0;
+        var silentLimitMs = 45000;
         var closed = false;
 
         tabs.querySelectorAll('button').forEach(function (btn) {
@@ -140,14 +143,23 @@
             sendWS({ id: btn.dataset.id, action: btn.dataset.action });
         });
 
+        function detachAndClose() {
+            clearInterval(watchdogTimer);
+            watchdogTimer = null;
+            if (!ws) return;
+            ws.onopen = null;
+            ws.onmessage = null;
+            ws.onerror = null;
+            ws.onclose = null;
+            try { ws.close(); } catch (e) { }
+            ws = null;
+        }
+
         function teardown() {
             if (closed) return;
             closed = true;
             clearTimeout(reconnectTimer);
-            if (ws) {
-                try { ws.close(); } catch (e) { }
-                ws = null;
-            }
+            detachAndClose();
             document.body.removeEventListener('htmx:beforeCleanupElement', onCleanup);
         }
 
@@ -256,30 +268,47 @@
                 '<div class="pl-2 text-sm">' + (isShown ? 'Images are shown' : 'Images are hidden') + '</div>';
         }
 
+        function scheduleReconnect() {
+            detachAndClose();
+            if (closed || !document.body.contains(root)) {
+                teardown();
+                return;
+            }
+            setConnected(false);
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(connect, 1000);
+        }
+
         function connect() {
             if (closed || !document.body.contains(root)) return;
+            detachAndClose();
+            lastMessageAt = Date.now();
+            watchdogTimer = setInterval(function () {
+                if (Date.now() - lastMessageAt > silentLimitMs) {
+                    console.warn('control socket silent timeout, reconnecting');
+                    scheduleReconnect();
+                }
+            }, 5000);
+
             ws = new WebSocket(`wss://${window.location.host + "/control/ws/{{ .User.TwitchUserID }}"}`);
             ws.binaryType = 'arraybuffer';
 
             ws.onopen = function () {
+                lastMessageAt = Date.now();
                 setConnected(true);
             };
 
             ws.onerror = function (err) {
                 console.error('Socket encountered error: ', err.message, 'Closing socket');
-                ws.close();
+                scheduleReconnect();
             };
 
             ws.onclose = function () {
-                if (closed || !document.body.contains(root)) {
-                    teardown();
-                    return;
-                }
-                setConnected(false);
-                reconnectTimer = setTimeout(connect, 1000);
+                scheduleReconnect();
             };
 
             ws.onmessage = function (event) {
+                lastMessageAt = Date.now();
                 var utf8String = decoder.decode(new Uint8Array(event.data));
                 if (utf8String === 'ping') return;
 
