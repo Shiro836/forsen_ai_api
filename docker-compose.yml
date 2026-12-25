@@ -21,9 +21,10 @@ services:
   prometheus:
     image: prom/prometheus:v3.13.1
     ports:
-      - 9091:9090
+      - 127.0.0.1:9091:9090
     volumes:
       - ./cfg/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./cfg/prometheus_alerts.yml:/etc/prometheus/alerts.yml:ro
       - ./cfg/minio_prometheus_token:/etc/prometheus/minio_token
       - prom-data:/prometheus
     command:
@@ -40,9 +41,9 @@ services:
       - forsen
 
   loki:
-    image: grafana/loki:2.9.2
+    image: grafana/loki:2.9.17
     ports:
-      - 3100:3100
+      - 127.0.0.1:3100:3100
     command: -config.file=/etc/loki/local-config.yaml
     volumes:
       - ./cfg/loki/local-config.yaml:/etc/loki/local-config.yaml
@@ -52,7 +53,7 @@ services:
       - forsen
 
   promtail:
-    image: grafana/promtail:2.9.2
+    image: grafana/promtail:2.9.17
     user: root
     volumes:
       - /var/lib/docker/containers:/var/lib/docker/containers
@@ -60,6 +61,7 @@ services:
       - /var/log/journal:/var/log/journal
       - /etc/machine-id:/etc/machine-id
       - ./cfg/promtail/config.yaml:/etc/promtail/config.yaml
+      - promtail-data:/var/lib/promtail
     command: -config.file=/etc/promtail/config.yaml
     restart: unless-stopped
     networks:
@@ -69,7 +71,7 @@ services:
     user: root
     image: grafana/grafana:12.4.13
     ports:
-      - 2999:3000
+      - 127.0.0.1:2999:3000
     environment:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}
       - GF_SERVER_DOMAIN=forsen.fun
@@ -94,7 +96,7 @@ services:
   # and the compose network (grafana). Native port 9000 is remapped: minio
   # already owns host 9000.
   clickhouse:
-    image: clickhouse/clickhouse-server:26.3.31
+    image: clickhouse/clickhouse-server:26.3.81
     ports:
       - 127.0.0.1:8123:8123
       - 127.0.0.1:9010:9000
@@ -128,7 +130,7 @@ services:
     user: root
     cpus: "2"
     ports:
-      - 6444:5432
+      - 127.0.0.1:6444:5432
     command: postgres -c 'shared_buffers=4GB' -c 'effective_cache_size=12GB' -c 'work_mem=41MB' -c 'maintenance_work_mem=819MB' -c 'min_wal_size=2GB' -c 'max_wal_size=3GB' -c 'random_page_cost=1.1' -c 'effective_io_concurrency=200' -c 'max_parallel_workers=12'
     environment:
       POSTGRES_USER: postgres
@@ -153,7 +155,7 @@ services:
     user: root
     cpus: "2"
     ports:
-      - 6445:5432
+      - 127.0.0.1:6445:5432
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -167,6 +169,7 @@ services:
 volumes:
   ch-data:
   loki-data:
+  promtail-data:
   prom-data:
   pg-data:
   emote-pg-data:

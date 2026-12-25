@@ -27,6 +27,7 @@ services/
 adr/
 
 .cursor/
+.agents/
 # any copy or backup of the secret configs, whatever the suffix
 cfg/cfg.yaml.*
 cfg/cfg.yaml~

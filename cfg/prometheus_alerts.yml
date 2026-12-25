@@ -1,0 +1,108 @@
+groups:
+  - name: service_health
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} ({{ $labels.job }}) is down"
+
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Postgres exporter cannot reach Postgres"
+
+      - alert: MinioDriveOffline
+        expr: minio_cluster_drive_offline_total > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value }} MinIO drive(s) offline"
+
+      - alert: MinioNodeOffline
+        expr: minio_cluster_nodes_offline_total > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value }} MinIO node(s) offline"
+
+      - alert: ClickHouseHighMemory
+        expr: ClickHouseMetrics_MemoryTracking > 8 * 1024 * 1024 * 1024
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ClickHouse memory tracking above 8 GiB"
+
+      - alert: PostgresLongTransaction
+        expr: pg_stat_activity_max_tx_duration > 300
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Postgres transaction open for over 5 minutes"
+
+  - name: app_pipeline
+    rules:
+      - alert: TwitchIngestNoClients
+        expr: twitch_ingest_clients_connected_count == 0 and twitch_ingest_channels_active_count > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Twitch ingest has 0 connected IRC clients"
+
+      - alert: EventSubSubscribeFailuresSpike
+        expr: sum(increase(twitch_ingest_eventsub_subscribe_failures_total[15m])) >= 10
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} EventSub subscribe failures in 15m"
+
+      - alert: ArchiveExportBacklog
+        expr: archive_export_unexported_rows > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} unexported archive rows queued"
+
+      - alert: ArchiveExportErrors
+        expr: increase(archive_export_errors_total[15m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Archive exporter errors in last 15m"
+
+      - alert: ProcessorHandlerErrors
+        expr: sum by (flow) (increase(processor_handler_errors_total[15m])) >= 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.flow }} handler errors spiked ({{ $value | printf \"%.0f\" }} in 15m)"
+
+      - alert: TTSErrorsSpike
+        expr: sum(increase(tts_errors_total[15m])) >= 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "TTS errors spiked ({{ $value | printf \"%.0f\" }} in 15m)"
+
+      - alert: SingErrorsSpike
+        expr: sum(increase(sing_errors_total[30m])) >= 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Singing service errors spiked ({{ $value | printf \"%.0f\" }} in 30m)"

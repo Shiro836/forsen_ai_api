@@ -3,7 +3,7 @@ server:
   grpc_listen_port: 0
 
 positions:
-  filename: /tmp/positions.yaml
+  filename: /var/lib/promtail/positions.yaml
 
 clients:
   - url: http://loki:3100/loki/api/v1/push
@@ -15,11 +15,15 @@ scrape_configs:
         refresh_interval: 5s
         filters:
           - name: label
-            values: ["com.docker.compose.project=forsen_ai_api"] 
+            values: ["com.docker.compose.project=forsen_ai_api"]
     relabel_configs:
       - source_labels: ['__meta_docker_container_name']
         regex: '/(.*)'
         target_label: 'container'
+      # Scraping Loki into itself creates feedback loops when Loki logs rejections.
+      - source_labels: ['container']
+        regex: 'forsen_ai_api-loki-1'
+        action: drop
       - source_labels: ['__meta_docker_container_log_stream']
         target_label: 'stream'
     pipeline_stages:
@@ -47,7 +51,27 @@ scrape_configs:
       - source_labels: ['__journal__systemd_unit']
         target_label: 'unit'
       - source_labels: ['__journal__systemd_unit']
-        regex: '(forsen_ai_api|forsen_ai_ingest)(_beta)?\.service|llm-translator-(backend|frontend)\.service'
+        regex: '(forsen_ai_api|forsen_ai_ingest)(_beta)?\.service|forsen_ai_clanker\.service|emote-service\.service|index-tts-cuda\.service|style\.service|llm_text3\.service|infinity-emote\.service|memory-embed\.service|forsen-vods\.service|llm-translator-(backend|frontend)\.service'
+        action: keep
+    pipeline_stages:
+      - json:
+          expressions:
+            level: level
+            msg: msg
+      - labels:
+          level:
+
+  - job_name: systemd-user
+    journal:
+      max_age: 12h
+      labels:
+        job: systemd
+        container: systemd
+    relabel_configs:
+      - source_labels: ['__journal__systemd_user_unit']
+        target_label: 'unit'
+      - source_labels: ['__journal__systemd_user_unit']
+        regex: 'singing\.service'
         action: keep
     pipeline_stages:
       - json:
