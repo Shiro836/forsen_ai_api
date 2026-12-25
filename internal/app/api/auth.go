@@ -353,5 +353,6 @@ func (api *API) mod(r *http.Request) template.HTML {
 		Requests:    requests,
 		Streamers:   approved,
 		DeniedUsers: denied,
+		Services:    api.buildModServicesPanel(r.Context(), "", false),
 	})
 }

@@ -1,3 +1,69 @@
+{{ define "mod-services" }}
+<div id="mod-services" class="flex flex-col pl-4 w-full pr-4" hx-get="/mod/services" hx-trigger="every 10s" hx-swap="outerHTML">
+    <div class="flex items-center justify-between pb-2">
+        <div class="font-medium">Services &amp; Alerts</div>
+        <button type="button" class="{{template "button-2"}} px-3 py-1 text-xs font-bold"
+            hx-get="/mod/services" hx-target="#mod-services" hx-swap="outerHTML">Refresh</button>
+    </div>
+    <div class="border py-3 px-4 {{template "ui-border-clr"}} flex flex-col gap-3">
+        {{ if .Notice }}
+        <div class="rounded border px-3 py-2 text-sm {{ if .NoticeError }}border-rose-500/50 bg-rose-500/15 text-rose-700 dark:text-rose-300{{ else }}border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300{{ end }}">{{ .Notice }}</div>
+        {{ end }}
+        {{ if .AlertsError }}
+        <div class="rounded border border-amber-500/50 bg-amber-500/15 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">{{ .AlertsError }}</div>
+        {{ else if .Alerts }}
+        <div class="flex flex-col gap-1.5">
+            {{ range .Alerts }}
+            <div class="flex items-center gap-2 rounded border px-3 py-1.5 text-sm {{ if eq .State "firing" }}border-rose-500/50 bg-rose-500/15 text-rose-700 dark:text-rose-300{{ else }}border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300{{ end }}">
+                <span class="rounded px-1.5 py-0.5 text-xs font-bold uppercase {{ if eq .State "firing" }}bg-rose-500/25{{ else }}bg-amber-500/25{{ end }}">{{ .State }}</span>
+                <span class="font-medium">{{ .Name }}</span>
+                <span class="opacity-80">{{ .Summary }}</span>
+            </div>
+            {{ end }}
+        </div>
+        {{ else }}
+        <div class="text-xs text-emerald-700 dark:text-emerald-300">No active alerts</div>
+        {{ end }}
+        <table class="w-full text-left text-sm border-collapse">
+            <thead>
+                <tr class="border-b {{template "ui-border-clr"}} text-xs opacity-70">
+                    <th class="py-1.5 pr-4">Service</th>
+                    <th class="py-1.5 pr-4">Status</th>
+                    <th class="py-1.5 pr-4">Uptime</th>
+                    <th class="py-1.5 pr-4">Memory</th>
+                    <th class="py-1.5 pr-4">Restarts</th>
+                    <th class="py-1.5 text-right">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{ range .Services }}
+                <tr class="border-b last:border-b-0 {{template "ui-border-clr"}}">
+                    <td class="py-2 pr-4 font-medium">{{ .Label }}</td>
+                    <td class="py-2 pr-4">
+                        <span class="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium {{ if eq .State "active" }}bg-emerald-500/20 text-emerald-700 dark:text-emerald-300{{ else if or (eq .State "activating") (eq .State "reloading") }}bg-amber-500/20 text-amber-700 dark:text-amber-300{{ else }}bg-rose-500/20 text-rose-700 dark:text-rose-300{{ end }}">{{ .State }}{{ if and .SubState (ne .SubState .State) }} ({{ .SubState }}){{ end }}</span>
+                    </td>
+                    <td class="py-2 pr-4 tabular-nums">{{ .Uptime }}</td>
+                    <td class="py-2 pr-4 tabular-nums">{{ .Memory }}</td>
+                    <td class="py-2 pr-4 tabular-nums">{{ .Restarts }}</td>
+                    <td class="py-2 text-right">
+                        {{ if .Restartable }}
+                        <button type="button" class="{{template "button-2"}} px-3 py-1 text-xs font-bold"
+                            hx-post="/mod/services/{{ .ID }}/restart"
+                            hx-target="#mod-services"
+                            hx-swap="outerHTML"
+                            hx-disabled-elt="this">Restart</button>
+                        {{ else }}
+                        <span class="text-xs opacity-50">—</span>
+                        {{ end }}
+                    </td>
+                </tr>
+                {{ end }}
+            </tbody>
+        </table>
+    </div>
+</div>
+{{ end }}
+
 <div>
     <div class="flex pt-8">
         <div class="flex flex-col pl-4 w-full pr-4">
@@ -6,6 +72,9 @@
                 <iframe src="https://forsen.fun/grafana/public-dashboards/6336d4cefeaa4ff882d688b4cd7d25fc" width="100%" height="800" frameborder="0"></iframe>
             </div>
         </div>
+    </div>
+    <div class="flex pt-8">
+        {{ template "mod-services" .Services }}
     </div>
     <div class="flex pt-8">
         <div class="flex flex-col pl-4">

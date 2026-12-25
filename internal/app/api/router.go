@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
 	"sync"
 	"time"
 
@@ -375,6 +374,8 @@ func (api *API) NewRouter() *chi.Mux {
 			router.Use(api.checkPermissions(db.PermissionMod))
 
 			router.Get("/mod", api.nav(api.mod))
+			router.Get("/mod/services", http.HandlerFunc(api.modServices))
+			router.Post("/mod/services/{id}/restart", http.HandlerFunc(api.modServiceRestart))
 
 			router.Post("/add_streamer", http.HandlerFunc(api.managePermission(permissionActionAdd, db.PermissionStreamer)))
 			router.Post("/remove_streamer", http.HandlerFunc(api.managePermission(permissionActionRemove, db.PermissionStreamer)))
@@ -410,21 +411,6 @@ func (api *API) NewRouter() *chi.Mux {
 					}
 				} else {
 					api.logger.Warn("ingest restart url not configured; skipping ingest restart call")
-				}
-
-				cmds := [][]string{
-					// {"sudo", "systemctl", "restart", "lexi"},
-					// {"sudo", "systemctl", "restart", "style"},
-					// {"docker", "restart", "whisper-api"},
-				}
-				for _, cmdArgs := range cmds {
-					cmd := exec.Command(cmdArgs[0], cmdArgs[1:]...)
-					if err := cmd.Run(); err != nil {
-						api.logger.Error("Failed to restart service", "error", err, "command", cmdArgs)
-						w.Write([]byte("failed to restart service: " + err.Error()))
-
-						return
-					}
 				}
 
 				time.AfterFunc(300*time.Millisecond, func() {

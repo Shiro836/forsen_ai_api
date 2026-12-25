@@ -179,6 +179,7 @@ type modPage struct {
 	Requests    []permissionRequest
 	Streamers   []permissionRequest
 	DeniedUsers []permissionRequest
+	Services    *modServicesPanel
 }
 
 type adminPage struct {
