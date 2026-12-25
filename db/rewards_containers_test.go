@@ -85,4 +85,8 @@ func TestContainersRewardBindingsKeepPointsAndBits(t *testing.T) {
 	if universalBindings != 2 {
 		t.Fatalf("universal bindings = %d, want 2", universalBindings)
 	}
+
+	if err := database.ApplyMigrations(ctx, Migrations, MigrationsDir, nil); err != nil {
+		t.Fatalf("re-applying migrations with multi-lane bindings: %v", err)
+	}
 }
