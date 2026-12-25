@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    
+    <clipPath id="sail-clip">
+      <path d="M 148 116 C 185 112, 265 104, 336 102 C 376 162, 378 220, 344 274 C 272 256, 198 258, 134 274 C 158 218, 162 164, 148 116 Z" />
+    </clipPath>
+
+    
+    <clipPath id="hull-clip">
+      <path d="M 88 264 C 155 294, 310 294, 382 254 C 398 294, 384 354, 336 376 C 254 398, 152 394, 96 356 C 72 328, 72 288, 88 264 Z" />
+    </clipPath>
+
+    
+    <clipPath id="wave-clip">
+      <path d="M 52 388 C 94 354, 150 356, 194 374 C 240 392, 304 384, 348 352 C 384 326, 432 322, 460 348 C 468 364, 446 374, 428 366 C 438 388, 414 418, 368 428 C 304 442, 224 444, 144 434 C 98 428, 64 410, 52 388 Z" />
+    </clipPath>
+
+    
+    <clipPath id="shield-clip">
+      <circle cx="0" cy="0" r="28" />
+    </clipPath>
+  </defs>
+
+  
+  <g id="mast-and-pennant" stroke="#1e1b4b" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M 234 64 C 194 54, 162 72, 128 60 C 142 78, 134 94, 118 102 C 156 106, 196 86, 234 88 Z" fill="#ef4444" stroke-width="12" />
+    <path d="M 224 70 C 194 64, 168 76, 142 70" fill="none" stroke="#fca5a5" stroke-width="5" />
+
+    
+    <rect x="226" y="56" width="22" height="238" rx="4" fill="#b45309" stroke-width="12" />
+    
+    <line x1="239" y1="68" x2="239" y2="100" stroke="#fbbf24" stroke-width="5" />
+    
+    <circle cx="237" cy="52" r="13" fill="#fbbf24" stroke-width="11" />
+  </g>
+
+  
+  <g id="billowy-sail">
+    <g clip-path="url(#sail-clip)">
+      
+      <rect x="110" y="90" width="290" height="200" fill="#ffffff" />
+
+      
+      
+      <path d="M 122 96 L 190 96 C 206 156, 206 218, 180 286 L 116 286 Z" fill="#8b5cf6" />
+      
+      <path d="M 228 96 L 278 96 C 296 156, 296 218, 270 286 L 220 286 C 242 218, 242 156, 228 96 Z" fill="#8b5cf6" />
+      
+      <path d="M 314 96 L 395 96 L 395 286 L 308 286 C 334 218, 334 156, 314 96 Z" fill="#8b5cf6" />
+
+      
+      <path d="M 134 274 C 158 218, 162 164, 148 116 L 172 114 C 186 164, 182 214, 162 254 C 224 242, 294 244, 354 260 L 344 278 C 272 260, 198 262, 134 274 Z" fill="#1e1b4b" opacity="0.22" />
+
+      
+      <path d="M 326 124 C 348 162, 350 202, 338 234" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity="0.92" />
+    </g>
+
+    
+    <path d="M 148 116 C 185 112, 265 104, 336 102 C 376 162, 378 220, 344 274 C 272 256, 198 258, 134 274 C 158 218, 162 164, 148 116 Z" fill="none" stroke="#1e1b4b" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+
+    
+    <path d="M 130 110 C 204 102, 276 96, 354 94 L 354 110 C 276 112, 204 118, 132 126 Z" fill="#d97706" stroke="#1e1b4b" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
+    
+    <path d="M 148 113 C 212 106, 276 101, 338 99" fill="none" stroke="#fde68a" stroke-width="4" stroke-linecap="round" />
+  </g>
+
+  
+  <g id="dragon-stern-and-hull">
+    
+    <path d="M 96 344 C 52 320, 44 246, 74 206 C 96 178, 130 192, 126 220 C 122 242, 98 238, 102 220 C 86 220, 82 256, 108 274 Z" fill="#d97706" stroke="#1e1b4b" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+    
+    <path d="M 68 256 C 68 228, 84 206, 104 202" fill="none" stroke="#fde68a" stroke-width="5" stroke-linecap="round" />
+
+    
+    <g clip-path="url(#hull-clip)">
+      
+      <rect x="60" y="240" width="350" height="170" fill="#d97706" />
+      
+      <path d="M 70 326 C 148 352, 286 352, 396 312 L 396 406 L 70 406 Z" fill="#92400e" />
+      
+      <path d="M 80 318 C 156 342, 294 342, 384 306" fill="none" stroke="#1e1b4b" stroke-width="8" stroke-linecap="round" />
+      
+      <path d="M 94 274 C 166 302, 304 300, 376 264" fill="none" stroke="#fef3c7" stroke-width="8" stroke-linecap="round" />
+    </g>
+
+    
+    <path d="M 88 264 C 155 294, 310 294, 382 254 C 398 294, 384 354, 336 376 C 254 398, 152 394, 96 356 C 72 328, 72 288, 88 264 Z" fill="none" stroke="#1e1b4b" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  
+  <g id="dragon-prow" stroke-linecap="round" stroke-linejoin="round">
+    
+    <path d="M 398 164 C 384 128, 358 118, 344 126 C 358 140, 368 156, 374 176 Z" fill="#d97706" stroke="#1e1b4b" stroke-width="11" />
+
+    
+    <path d="M 342 276 C 362 242, 364 210, 360 184 C 360 156, 390 144, 420 154 C 446 162, 462 182, 458 200 C 448 208, 428 206, 416 204 C 426 218, 444 224, 448 236 C 436 248, 414 246, 398 238 C 396 266, 388 292, 376 314 C 362 298, 352 286, 342 276 Z" fill="#f59e0b" stroke="#1e1b4b" stroke-width="14" />
+
+    
+    <path d="M 356 276 C 370 252, 374 226, 374 206 L 392 222 C 390 250, 384 276, 374 298 Z" fill="#b45309" />
+
+    
+    <path d="M 402 204 C 420 206, 438 206, 450 204 C 444 224, 426 234, 402 230 Z" fill="#ef4444" stroke="#1e1b4b" stroke-width="8" />
+
+    
+    <polygon points="424,204 436,204 430,220" fill="#ffffff" stroke="#1e1b4b" stroke-width="5" />
+    <polygon points="410,230 422,230 416,214" fill="#ffffff" stroke="#1e1b4b" stroke-width="5" />
+
+    
+    <path d="M 384 166 C 362 128, 330 120, 314 134 C 334 146, 348 164, 358 184 Z" fill="#fbbf24" stroke="#1e1b4b" stroke-width="12" />
+
+    
+    <circle cx="404" cy="182" r="12" fill="#ffffff" stroke="#1e1b4b" stroke-width="7" />
+    <circle cx="407" cy="182" r="5" fill="#1e1b4b" />
+    
+    <path d="M 388 166 L 418 174" fill="none" stroke="#1e1b4b" stroke-width="9" />
+
+    
+    <path d="M 420 164 C 434 168, 444 176, 446 184" fill="none" stroke="#fef3c7" stroke-width="5" />
+    <circle cx="440" cy="188" r="3.5" fill="#1e1b4b" />
+  </g>
+
+  
+  <g id="viking-shields" stroke="#1e1b4b" stroke-linecap="round" stroke-linejoin="round">
+    
+    <g transform="translate(152, 326)">
+      <g clip-path="url(#shield-clip)">
+        <circle cx="0" cy="0" r="30" fill="#ef4444" stroke="none" />
+        
+        <path d="M -28 8 C -8 24, 18 14, 24 -22 L 32 32 L -32 32 Z" fill="#b91c1c" stroke="none" />
+      </g>
+      <circle cx="0" cy="0" r="31" fill="none" stroke-width="12" />
+      
+      <path d="M -18 -12 A 21 21 0 0 1 6 -20" fill="none" stroke="#ffffff" stroke-width="5.5" />
+      
+      <circle cx="0" cy="0" r="11" fill="#e2e8f0" stroke-width="8" />
+      <circle cx="-2" cy="-2" r="3" fill="#ffffff" stroke="none" />
+    </g>
+
+    
+    <g transform="translate(228, 332)">
+      <g clip-path="url(#shield-clip)">
+        <circle cx="0" cy="0" r="30" fill="#facc15" stroke="none" />
+        <path d="M -28 8 C -8 24, 18 14, 24 -22 L 32 32 L -32 32 Z" fill="#ca8a04" stroke="none" />
+      </g>
+      <circle cx="0" cy="0" r="31" fill="none" stroke-width="12" />
+      <path d="M -18 -12 A 21 21 0 0 1 6 -20" fill="none" stroke="#ffffff" stroke-width="5.5" />
+      <circle cx="0" cy="0" r="11" fill="#e2e8f0" stroke-width="8" />
+      <circle cx="-2" cy="-2" r="3" fill="#ffffff" stroke="none" />
+    </g>
+
+    
+    <g transform="translate(304, 324)">
+      <g clip-path="url(#shield-clip)">
+        <circle cx="0" cy="0" r="30" fill="#10b981" stroke="none" />
+        <path d="M -28 8 C -8 24, 18 14, 24 -22 L 32 32 L -32 32 Z" fill="#047857" stroke="none" />
+      </g>
+      <circle cx="0" cy="0" r="31" fill="none" stroke-width="12" />
+      <path d="M -18 -12 A 21 21 0 0 1 6 -20" fill="none" stroke="#ffffff" stroke-width="5.5" />
+      <circle cx="0" cy="0" r="11" fill="#e2e8f0" stroke-width="8" />
+      <circle cx="-2" cy="-2" r="3" fill="#ffffff" stroke="none" />
+    </g>
+  </g>
+
+  
+  <g id="splashing-wave">
+    <g clip-path="url(#wave-clip)">
+      
+      <rect x="40" y="316" width="440" height="145" fill="#38bdf8" />
+      
+      <path d="M 48 400 C 120 422, 270 424, 384 396 C 414 388, 434 374, 444 360 L 464 452 L 40 452 Z" fill="#0284c7" />
+      
+      <path d="M 74 384 C 108 366, 146 368, 178 380" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" />
+      <path d="M 358 358 C 386 340, 420 338, 444 352" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" />
+      <path d="M 218 394 C 254 400, 294 394, 326 380" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" />
+    </g>
+
+    
+    <path d="M 52 388 C 94 354, 150 356, 194 374 C 240 392, 304 384, 348 352 C 384 326, 432 322, 460 348 C 468 364, 446 374, 428 366 C 438 388, 414 418, 368 428 C 304 442, 224 444, 144 434 C 98 428, 64 410, 52 388 Z" fill="none" stroke="#1e1b4b" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+
+    
+    <circle cx="446" cy="312" r="10" fill="#38bdf8" stroke="#1e1b4b" stroke-width="10" />
+    <circle cx="466" cy="334" r="6" fill="#ffffff" stroke="#1e1b4b" stroke-width="8" />
+    <circle cx="58" cy="354" r="9" fill="#38bdf8" stroke="#1e1b4b" stroke-width="10" />
+  </g>
+</svg>

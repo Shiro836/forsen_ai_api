@@ -15,20 +15,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestApplyFiltersFormMemorySettings(t *testing.T) {
+func TestApplyFiltersFormSettings(t *testing.T) {
 	s := &db.UserSettings{}
 	assert.True(t, s.MemoryEnabled())
 
 	err := applyFiltersForm(s, url.Values{
-		"enable_memory":         {"on"},
-		"cross_char_memory":     {"on"},
-		"cross_streamer_memory": {"on"},
+		"enable_memory":              {"on"},
+		"cross_char_memory":          {"on"},
+		"cross_streamer_memory":      {"on"},
+		"enable_regex_filter":        {"on"},
+		"enable_llm_filter":          {"on"},
+		"enable_audio_normalization": {"on"},
 	})
 	require.NoError(t, err)
 	assert.False(t, s.DisableMemory)
 	assert.True(t, s.MemoryEnabled())
 	assert.True(t, s.CrossCharMemory)
 	assert.True(t, s.CrossStreamerMemory)
+	assert.False(t, s.DisableRegexFilter)
+	assert.False(t, s.DisableLLMFilter)
+	assert.False(t, s.DisableAudioNormalization)
 
 	err = applyFiltersForm(s, url.Values{})
 	require.NoError(t, err)
@@ -36,22 +42,38 @@ func TestApplyFiltersFormMemorySettings(t *testing.T) {
 	assert.False(t, s.MemoryEnabled())
 	assert.False(t, s.CrossCharMemory)
 	assert.False(t, s.CrossStreamerMemory)
+	assert.True(t, s.DisableRegexFilter)
+	assert.True(t, s.DisableLLMFilter)
+	assert.True(t, s.DisableAudioNormalization)
 }
 
-func TestFiltersTemplateMemoryCheckboxes(t *testing.T) {
+func TestFiltersTemplateRenders(t *testing.T) {
 	out := string(getHtml("filters.html", &filters{
-		EnableMemory:        true,
-		CrossCharMemory:     true,
-		CrossStreamerMemory: false,
+		EnableRegexFilter:        true,
+		EnableLLMFilter:          false,
+		EnableAudioNormalization: true,
+		EnableMemory:             true,
+		CrossCharMemory:          true,
+		CrossStreamerMemory:      false,
+		TokenBox:                 apiTokenBox{Token: "tok_123"},
+		ControlMods: controlModsPanel{
+			Mods: []db.Relation{{TwitchLogin1: "pajlada", TwitchUserID1: 42}},
+		},
 	}))
 	assert.NotContains(t, out, "{{")
 	assert.NotContains(t, out, "template:")
-	assert.Contains(t, out, `name="enable_memory" class="mr-2 w-4 h-4" checked`)
-	assert.Contains(t, out, `name="cross_char_memory" class="mr-2 w-4 h-4" checked`)
-	assert.Contains(t, out, `name="cross_streamer_memory" class="mr-2 w-4 h-4" >`)
+	assert.Contains(t, out, `name="enable_regex_filter" class="settings-filter-master peer sr-only" checked`)
+	assert.Contains(t, out, `name="enable_llm_filter" class="settings-filter-master peer sr-only">`)
+	assert.Contains(t, out, `name="enable_audio_normalization" class="peer sr-only" checked`)
+	assert.Contains(t, out, `name="enable_memory" class="settings-memory-master peer sr-only" checked`)
+	assert.Contains(t, out, `name="cross_char_memory" class="peer sr-only" checked`)
+	assert.Contains(t, out, `name="cross_streamer_memory" class="peer sr-only">`)
 	assert.Contains(t, out, "AI memory")
 	assert.Contains(t, out, "Cross-character memory")
 	assert.Contains(t, out, "Cross-streamer memory")
+	assert.Contains(t, out, "for OBS skip hotkey")
+	assert.Contains(t, out, "pajlada")
+	assert.Contains(t, out, `"twitch_user_id": "42"`)
 }
 
 func TestControlPanelTemplateHasMemoryTab(t *testing.T) {

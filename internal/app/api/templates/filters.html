@@ -1,148 +1,270 @@
-<div>
-    <form hx-post="/filters" hx-target="#settings_save_result" hx-swap="{{template "save-status-swap"}}">
-        <div class="flex flex-col justify-start pt-6 pl-6">
-            <div class="flex flex-col flex-grow justify-start w-[25rem]">
-                <div class="flex items-center pb-2">
-                    <label for="filters">Filters</label>
-                    {{ template "help-tip" "These words will be filtered in TTS and text output.\nSeparate them using commas.\nCommon slurs are already filtered." }}
-                </div>
-                <textarea type="text" rows="2" id="filters" name="filters" class="w-full {{template "input-class"}} py-2 px-4 items-center" placeholder="kurwa,matka,pierdole" autocomplete="off">{{ .Filters }}</textarea>
+{{ define "control-mods-panel" }}
+<section id="control_mods" class="flex flex-col gap-4 rounded border-2 {{template "ui-border-clr"}} p-5">
+    <div>
+        <div class="flex items-center gap-2.5">
+            <img src="{{ asset "/static/icons/settings-mods.svg" }}" width="28" height="28" class="h-7 w-7 shrink-0" alt="" aria-hidden="true">
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">Control Panel Mods</h2>
+        </div>
+        <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">can open your control panel and skip requests</p>
+    </div>
 
-                <div class="flex items-center pb-2 pt-12">
-                    <label for="custom_filter_prompt">Custom AI Filter Rules</label>
-                    {{ template "help-tip" "Extra instructions for the AI content filter, in plain language.\nExample: filter everything related to making illegal items.\nApplies to AI requests and replies, on top of the built-in filter.\nLeave empty to use only the built-in filter." }}
-                </div>
-                <textarea rows="3" id="custom_filter_prompt" name="custom_filter_prompt" class="w-full {{template "input-class"}} py-2 px-4 items-center" placeholder="filter everything related to making illegal items" autocomplete="off">{{ .CustomFilterPrompt }}</textarea>
+    <form class="flex gap-2" hx-post="/control/grant" hx-target="#control_mods" hx-swap="outerHTML" hx-sync="this:drop">
+        <input type="text" id="twitch_login" name="twitch_login" placeholder="twitch username" autocomplete="off" aria-label="Twitch username"
+            class="min-w-0 flex-1 {{template "input-class"}} px-3 py-1.5 text-sm">
+        <button type="submit" class="{{template "button-2"}} shrink-0 px-3.5 py-1.5 text-sm font-bold">Grant</button>
+    </form>
 
-                <div class="flex items-center pb-2 pt-12">
-                    <label>API Token</label>
-                </div>
-                <div class="flex items-center space-x-2 flex-nowrap">
-                    <input id="api_token_input" type="text" readonly value="{{ .Token }}" class="w-full {{template "input-class"}} py-2 px-4 items-center blur-sm select-all" autocomplete="off">
-                    <button type="button" class='{{template "button-2"}} py-2 px-4 copy-button whitespace-nowrap' data-clipboard-text='{{ .Token }}'>Copy</button>
-                    <button type="button" class='{{template "button-2"}} py-2 px-4 whitespace-nowrap' hx-post="/token/regenerate" hx-swap="none" hx-on::after-request="document.getElementById('api_token_input').value = event.detail.xhr.responseText; this.previousElementSibling.setAttribute('data-clipboard-text', event.detail.xhr.responseText)">New Token</button>
-                </div>
+    {{ if .Error }}
+    <div class="text-xs text-amber-600 dark:text-amber-400">{{ .Error }}</div>
+    {{ else if .Status }}
+    <div class="text-xs text-emerald-600 dark:text-emerald-400">{{ .Status }}</div>
+    {{ end }}
 
-                <div class="flex items-center pb-2 pt-12">
-                    <label for="tts_limit">TTS Limit (seconds)</label>
-                    {{ template "help-tip" "Maximum length of TTS audio in seconds.\nThis affects TTS, BAJ TTS, and AI request prompt length(not response)." }}
-                </div>
-                <input type="number" id="tts_limit" name="tts_limit" class="w-full {{template "input-class"}} py-2 px-4 items-center" placeholder="0" autocomplete="off" value="{{ .TtsLimit }}" min="0">
-                
-                <div class="flex items-center pb-2 pt-12">
-                    <label for="max_sfx_count">Max SFX Count</label>
-                    {{ template "help-tip" "Maximum number of SFX that can be used in a single universal TTS message.\nSet to 0 for unlimited SFX usage per message. Default is 10." }}
-                </div>
-                <input type="number" id="max_sfx_count" name="max_sfx_count" class="w-full {{template "input-class"}} py-2 px-4 items-center" placeholder="0" autocomplete="off" value="{{ .MaxSfxCount }}" min="0">
-                
-                <div class="flex items-center pb-2 pt-12">
-                    <label for="sfx_total_limit">Total SFX Length (seconds)</label>
-                    {{ template "help-tip" "Maximum cumulative duration of all SFX per universal TTS message.\nSet to 0 for unlimited total SFX duration. Default is 20 seconds." }}
-                </div>
-                <input type="number" id="sfx_total_limit" name="sfx_total_limit" class="w-full {{template "input-class"}} py-2 px-4 items-center" placeholder="0" autocomplete="off" value="{{ .SfxTotalLimit }}" min="0">
+    {{ if .Mods }}
+    <div class="flex flex-col divide-y divide-slate-900/10 border-t {{template "ui-border-clr"}} dark:divide-slate-50/[0.06]">
+        {{ range .Mods }}
+        <div class="flex items-center justify-between gap-3 py-2 text-sm last:pb-0">
+            <span class="truncate font-medium text-slate-800 dark:text-slate-200">{{ .TwitchLogin1 }}</span>
+            <button type="button"
+                class="shrink-0 text-xs font-medium text-slate-500 underline underline-offset-2 hover:text-red-500 dark:text-slate-400 dark:hover:text-red-400"
+                hx-post="/control/revoke"
+                hx-vals='{"twitch_user_id": "{{ .TwitchUserID1 }}", "twitch_login": "{{ .TwitchLogin1 }}"}'
+                hx-target="#control_mods" hx-swap="outerHTML" hx-sync="#control_mods:drop">revoke</button>
+        </div>
+        {{ end }}
+    </div>
+    {{ else }}
+    <div class="border-t {{template "ui-border-clr"}} pt-3 text-xs text-slate-500 dark:text-slate-400">no moderators yet</div>
+    {{ end }}
+</section>
+{{ end }}
 
-                <div class="flex items-center pb-2 pt-12">
-                    <label for="max_sing_count">Max Sing Count</label>
-                    {{ template "help-tip" "Maximum number of sung parts per universal TTS message.\nExtra parts are spoken. Set to 0 for unlimited. Default is 2." }}
-                </div>
-                <input type="number" id="max_sing_count" name="max_sing_count" class="w-full {{template "input-class"}} py-2 px-4 items-center" placeholder="0" autocomplete="off" value="{{ .MaxSingCount }}" min="0">
+{{ define "api-token-box" }}
+<section id="api_token_box" class="flex flex-col gap-3 rounded border-2 {{template "ui-border-clr"}} p-5">
+    <div>
+        <div class="flex items-center gap-2.5">
+            <img src="{{ asset "/static/icons/settings-token.svg" }}" width="28" height="28" class="h-7 w-7 shrink-0" alt="" aria-hidden="true">
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white">API Token</h2>
+        </div>
+        <p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">for OBS skip hotkey</p>
+    </div>
 
-                <div class="flex items-center pb-2 pt-12">
-                    <label for="agentic_max_turns">Agent Baj Max Turns</label>
-                    {{ template "help-tip" "Maximum turns per Agent Baj dialogue (1-20). Default is 8." }}
-                </div>
-                <input type="number" id="agentic_max_turns" name="agentic_max_turns" class="w-full {{template "input-class"}} py-2 px-4 items-center" placeholder="8" autocomplete="off" value="{{ .AgenticMaxTurns }}" min="1" max="20">
+    <input id="api_token_input" type="text" readonly value="{{ .Token }}" aria-label="API Token"
+        class="w-full {{template "input-class"}} select-all px-3 py-1.5 font-mono text-sm blur-sm" autocomplete="off">
 
-                <div class="flex items-center pb-2 pt-12">
-                    <label for="close_redemptions" class="flex items-center cursor-pointer">
-                        <input type="checkbox" id="close_redemptions" name="close_redemptions" class="mr-2 w-4 h-4" {{ if .CloseRedemptions }}checked{{ end }}>
-                        Complete redeems on Twitch
-                    </label>
-                    {{ template "help-tip" "Played redeems are marked completed, skipped ones refund the points.\nOff: redeems stay open, mods can refund them by hand." }}
-                </div>
+    <div class="flex gap-2">
+        <button type="button" class="{{template "button-2"}} copy-button flex-1 px-3 py-1.5 text-sm font-bold"
+            data-clipboard-text="{{ .Token }}" data-copied-label="Copied">Copy</button>
+        <button type="button" class="{{template "button-2"}} flex-1 px-3 py-1.5 text-sm font-bold"
+            hx-post="/token/regenerate" hx-target="#api_token_box" hx-swap="outerHTML" hx-sync="this:drop">New Token</button>
+    </div>
 
-                <div class="flex items-center pb-2 pt-4">
-                    <label for="chat_commands" class="flex items-center cursor-pointer">
-                        <input type="checkbox" id="chat_commands" name="chat_commands" class="mr-2 w-4 h-4" {{ if .ChatCommands }}checked{{ end }}>
-                        Allow !tts and !ai chat commands
-                    </label>
-                    {{ template "help-tip" "Anyone in chat can use !tts (universal tts) and !ai (universal ai)." }}
-                </div>
+    {{ if .Status }}
+    <div class="text-xs text-emerald-600 dark:text-emerald-400">{{ .Status }}</div>
+    {{ end }}
+</section>
+{{ end }}
 
-                <div class="flex items-center pb-2 pt-4">
-                    <label for="disable_audio_normalization" class="flex items-center cursor-pointer">
-                        <input type="checkbox" id="disable_audio_normalization" name="disable_audio_normalization" class="mr-2 w-4 h-4" {{ if .DisableAudioNormalization }}checked{{ end }}>
-                        Disable audio normalization
-                    </label>
-                    {{ template "help-tip" "Skip loudness normalization and the soft limiter on TTS audio.\nAudio will be played as-is from the TTS engine." }}
-                </div>
+<div class="grid w-full min-w-0 items-start gap-6" style="grid-template-columns: minmax(0, 1fr) 21rem;">
+    <form class="flex min-w-0 flex-col gap-5" hx-post="/filters" hx-target="#settings_save_result" hx-swap="{{template "save-status-swap"}}">
 
-                <div class="flex items-center pb-2 pt-4">
-                    <label for="disable_llm_filter" class="flex items-center cursor-pointer">
-                        <input type="checkbox" id="disable_llm_filter" name="disable_llm_filter" class="mr-2 w-4 h-4" {{ if .DisableLLMFilter }}checked{{ end }}>
-                        Disable LLM filter
-                    </label>
-                    {{ template "help-tip" "Skip the LLM-based content filter on AI requests and replies, and on universal TTS messages." }}
-                </div>
-
-                <div class="flex items-center pb-2 pt-4">
-                    <label for="disable_regex_filter" class="flex items-center cursor-pointer">
-                        <input type="checkbox" id="disable_regex_filter" name="disable_regex_filter" class="mr-2 w-4 h-4" {{ if .DisableRegexFilter }}checked{{ end }}>
-                        Disable word-list filter
-                    </label>
-                    {{ template "help-tip" "Skip the regex/word-list content filter (built-in and your custom filters above)." }}
-                </div>
-
-                <div class="flex items-center pb-2 pt-4">
-                    <label for="enable_memory" class="flex items-center cursor-pointer">
-                        <input type="checkbox" id="enable_memory" name="enable_memory" class="mr-2 w-4 h-4" {{ if .EnableMemory }}checked{{ end }}>
-                        AI memory
-                    </label>
-                    {{ template "help-tip" "Characters remember past AI messages and repeat viewers on your channel." }}
-                </div>
-
-                <div class="flex items-center pb-2 pt-4">
-                    <label for="cross_char_memory" class="flex items-center cursor-pointer">
-                        <input type="checkbox" id="cross_char_memory" name="cross_char_memory" class="mr-2 w-4 h-4" {{ if .CrossCharMemory }}checked{{ end }}>
-                        Cross-character memory
-                    </label>
-                    {{ template "help-tip" "Characters can reference what other characters said on your stream." }}
-                </div>
-
-                <div class="flex items-center pb-2 pt-4">
-                    <label for="cross_streamer_memory" class="flex items-center cursor-pointer">
-                        <input type="checkbox" id="cross_streamer_memory" name="cross_streamer_memory" class="mr-2 w-4 h-4" {{ if .CrossStreamerMemory }}checked{{ end }}>
-                        Cross-streamer memory
-                    </label>
-                    {{ template "help-tip" "Share public character memories with other channels that also enable this." }}
-                </div>
-
+        <section class="flex flex-col gap-5 rounded border-2 {{template "ui-border-clr"}} p-5">
+            <div class="flex items-center gap-2.5">
+                <img src="{{ asset "/static/icons/settings-filters.svg" }}" width="28" height="28" class="h-7 w-7 shrink-0" alt="" aria-hidden="true">
+                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Content Filters</h2>
             </div>
-            <div class="mt-6 {{template "save-bar-pinned"}}">
-                {{ template "save-button" "Save" }}
-                {{ template "save-status" (newSaveStatus "settings_save_result") }}
+
+            <div class="settings-filter-group flex flex-col gap-2.5">
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <label for="enable_regex_filter" class="cursor-pointer font-medium text-slate-900 dark:text-slate-100">Word-list filter</label>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">censors built-in slurs and your words below</p>
+                    </div>
+                    <label class="relative inline-flex shrink-0 cursor-pointer items-center">
+                        <input type="checkbox" id="enable_regex_filter" name="enable_regex_filter" class="settings-filter-master peer sr-only"{{ if .EnableRegexFilter }} checked{{ end }}>
+                        <div class="relative h-5 w-9 rounded-full bg-gray-300 after:absolute after:start-[2px] after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-twitch-dark peer-checked:after:translate-x-full peer-focus-visible:ring-2 peer-focus-visible:ring-twitch-light dark:bg-gray-600"></div>
+                    </label>
+                </div>
+                <div class="settings-filter-dependent flex flex-col gap-1">
+                    <label for="filters" class="text-xs font-medium text-slate-500 dark:text-slate-400">Blocked words (comma-separated)</label>
+                    <textarea rows="2" id="filters" name="filters" class="w-full {{template "input-class"}} px-3 py-2 text-sm" placeholder="kurwa, matka, pierdole" autocomplete="off">{{ .Filters }}</textarea>
+                </div>
             </div>
+
+            <hr class="border-slate-900/10 dark:border-slate-50/[0.06]" />
+
+            <div class="settings-filter-group flex flex-col gap-2.5">
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <label for="enable_llm_filter" class="cursor-pointer font-medium text-slate-900 dark:text-slate-100">AI content filter</label>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">catches slurs and hate speech in requests and replies</p>
+                    </div>
+                    <label class="relative inline-flex shrink-0 cursor-pointer items-center">
+                        <input type="checkbox" id="enable_llm_filter" name="enable_llm_filter" class="settings-filter-master peer sr-only"{{ if .EnableLLMFilter }} checked{{ end }}>
+                        <div class="relative h-5 w-9 rounded-full bg-gray-300 after:absolute after:start-[2px] after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-twitch-dark peer-checked:after:translate-x-full peer-focus-visible:ring-2 peer-focus-visible:ring-twitch-light dark:bg-gray-600"></div>
+                    </label>
+                </div>
+                <div class="settings-filter-dependent flex flex-col gap-1">
+                    <label for="custom_filter_prompt" class="text-xs font-medium text-slate-500 dark:text-slate-400">Custom AI rules (optional)</label>
+                    <textarea rows="2" id="custom_filter_prompt" name="custom_filter_prompt" class="w-full {{template "input-class"}} px-3 py-2 text-sm" placeholder="filter everything related to making illegal items" autocomplete="off">{{ .CustomFilterPrompt }}</textarea>
+                </div>
+            </div>
+        </section>
+
+        <section class="flex flex-col gap-4 rounded border-2 {{template "ui-border-clr"}} p-5">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <img src="{{ asset "/static/icons/settings-audio.svg" }}" width="28" height="28" class="h-7 w-7 shrink-0" alt="" aria-hidden="true">
+                    <h2 class="text-lg font-bold text-slate-900 dark:text-white">Audio &amp; Limits</h2>
+                </div>
+                <span class="text-xs text-slate-500 dark:text-slate-400">0 = unlimited</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4">
+                <div class="flex flex-col gap-1">
+                    <label for="tts_limit" class="text-sm font-medium text-slate-900 dark:text-slate-100">TTS limit</label>
+                    <div class="relative flex items-center">
+                        <input type="number" id="tts_limit" name="tts_limit" min="0" value="{{ .TtsLimit }}" placeholder="80" autocomplete="off"
+                            class="no-spinners w-full {{template "input-class"}} py-1.5 pl-3 pr-11 text-sm">
+                        <span class="pointer-events-none absolute right-3 text-xs text-slate-500 dark:text-slate-400">sec</span>
+                    </div>
+                    <span class="text-xs text-slate-500 dark:text-slate-400">max prompt audio</span>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <label for="max_sfx_count" class="text-sm font-medium text-slate-900 dark:text-slate-100">Max SFX</label>
+                    <div class="relative flex items-center">
+                        <input type="number" id="max_sfx_count" name="max_sfx_count" min="0" value="{{ .MaxSfxCount }}" placeholder="10" autocomplete="off"
+                            class="no-spinners w-full {{template "input-class"}} py-1.5 pl-3 pr-11 text-sm">
+                        <span class="pointer-events-none absolute right-3 text-xs text-slate-500 dark:text-slate-400">sfx</span>
+                    </div>
+                    <span class="text-xs text-slate-500 dark:text-slate-400">per message</span>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <label for="sfx_total_limit" class="text-sm font-medium text-slate-900 dark:text-slate-100">Total SFX length</label>
+                    <div class="relative flex items-center">
+                        <input type="number" id="sfx_total_limit" name="sfx_total_limit" min="0" value="{{ .SfxTotalLimit }}" placeholder="20" autocomplete="off"
+                            class="no-spinners w-full {{template "input-class"}} py-1.5 pl-3 pr-11 text-sm">
+                        <span class="pointer-events-none absolute right-3 text-xs text-slate-500 dark:text-slate-400">sec</span>
+                    </div>
+                    <span class="text-xs text-slate-500 dark:text-slate-400">combined SFX time</span>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <label for="max_sing_count" class="text-sm font-medium text-slate-900 dark:text-slate-100">Max sing parts</label>
+                    <div class="relative flex items-center">
+                        <input type="number" id="max_sing_count" name="max_sing_count" min="0" value="{{ .MaxSingCount }}" placeholder="2" autocomplete="off"
+                            class="no-spinners w-full {{template "input-class"}} py-1.5 pl-3 pr-12 text-sm">
+                        <span class="pointer-events-none absolute right-3 text-xs text-slate-500 dark:text-slate-400">parts</span>
+                    </div>
+                    <span class="text-xs text-slate-500 dark:text-slate-400">extras are spoken</span>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <label for="agentic_max_turns" class="text-sm font-medium text-slate-900 dark:text-slate-100">Agent Baj turns</label>
+                    <div class="relative flex items-center">
+                        <input type="number" id="agentic_max_turns" name="agentic_max_turns" min="1" max="20" value="{{ .AgenticMaxTurns }}" placeholder="8" autocomplete="off"
+                            class="no-spinners w-full {{template "input-class"}} py-1.5 pl-3 pr-12 text-sm">
+                        <span class="pointer-events-none absolute right-3 text-xs text-slate-500 dark:text-slate-400">1–20</span>
+                    </div>
+                    <span class="text-xs text-slate-500 dark:text-slate-400">max dialogue turns</span>
+                </div>
+            </div>
+
+            <hr class="border-slate-900/10 dark:border-slate-50/[0.06]" />
+
+            <div class="flex items-center justify-between gap-4">
+                <div>
+                    <label for="enable_audio_normalization" class="cursor-pointer font-medium text-slate-900 dark:text-slate-100">Audio normalization</label>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">levels TTS loudness and prevents clipping</p>
+                </div>
+                <label class="relative inline-flex shrink-0 cursor-pointer items-center">
+                    <input type="checkbox" id="enable_audio_normalization" name="enable_audio_normalization" class="peer sr-only"{{ if .EnableAudioNormalization }} checked{{ end }}>
+                    <div class="relative h-5 w-9 rounded-full bg-gray-300 after:absolute after:start-[2px] after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-twitch-dark peer-checked:after:translate-x-full peer-focus-visible:ring-2 peer-focus-visible:ring-twitch-light dark:bg-gray-600"></div>
+                </label>
+            </div>
+        </section>
+
+        <div class="grid grid-cols-2 items-stretch gap-5">
+            <section class="flex flex-col gap-4 rounded border-2 {{template "ui-border-clr"}} p-5">
+                <div class="flex items-center gap-2.5">
+                    <img src="{{ asset "/static/icons/settings-twitch.svg" }}" width="28" height="28" class="h-7 w-7 shrink-0" alt="" aria-hidden="true">
+                    <h2 class="text-lg font-bold text-slate-900 dark:text-white">Twitch &amp; Chat</h2>
+                </div>
+
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <label for="close_redemptions" class="cursor-pointer text-sm font-medium text-slate-900 dark:text-slate-100">Complete redeems</label>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">played complete, skipped refund; off leaves open</p>
+                    </div>
+                    <label class="relative mt-0.5 inline-flex shrink-0 cursor-pointer items-center">
+                        <input type="checkbox" id="close_redemptions" name="close_redemptions" class="peer sr-only"{{ if .CloseRedemptions }} checked{{ end }}>
+                        <div class="relative h-5 w-9 rounded-full bg-gray-300 after:absolute after:start-[2px] after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-twitch-dark peer-checked:after:translate-x-full peer-focus-visible:ring-2 peer-focus-visible:ring-twitch-light dark:bg-gray-600"></div>
+                    </label>
+                </div>
+
+                <hr class="border-slate-900/10 dark:border-slate-50/[0.06]" />
+
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <label for="chat_commands" class="cursor-pointer text-sm font-medium text-slate-900 dark:text-slate-100">Chat commands</label>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">anyone can use <code class="font-mono">!tts</code> and <code class="font-mono">!ai</code> in chat</p>
+                    </div>
+                    <label class="relative mt-0.5 inline-flex shrink-0 cursor-pointer items-center">
+                        <input type="checkbox" id="chat_commands" name="chat_commands" class="peer sr-only"{{ if .ChatCommands }} checked{{ end }}>
+                        <div class="relative h-5 w-9 rounded-full bg-gray-300 after:absolute after:start-[2px] after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-twitch-dark peer-checked:after:translate-x-full peer-focus-visible:ring-2 peer-focus-visible:ring-twitch-light dark:bg-gray-600"></div>
+                    </label>
+                </div>
+            </section>
+
+            <section class="settings-memory-group flex flex-col gap-3.5 rounded border-2 {{template "ui-border-clr"}} p-5">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <img src="{{ asset "/static/icons/settings-memory.svg" }}" width="28" height="28" class="h-7 w-7 shrink-0" alt="" aria-hidden="true">
+                        <label for="enable_memory" class="cursor-pointer text-lg font-bold text-slate-900 dark:text-white">AI memory</label>
+                    </div>
+                    <label class="relative inline-flex shrink-0 cursor-pointer items-center">
+                        <input type="checkbox" id="enable_memory" name="enable_memory" class="settings-memory-master peer sr-only"{{ if .EnableMemory }} checked{{ end }}>
+                        <div class="relative h-5 w-9 rounded-full bg-gray-300 after:absolute after:start-[2px] after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-twitch-dark peer-checked:after:translate-x-full peer-focus-visible:ring-2 peer-focus-visible:ring-twitch-light dark:bg-gray-600"></div>
+                    </label>
+                </div>
+                <p class="-mt-2 text-xs text-slate-500 dark:text-slate-400">characters remember past messages and viewers</p>
+
+                <div class="settings-memory-children mt-1 flex flex-col gap-3 border-l-2 border-twitch-dark/40 pl-3.5 dark:border-twitch-light/40">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <label for="cross_char_memory" class="cursor-pointer text-sm font-medium text-slate-900 dark:text-slate-100">Cross-character memory</label>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">reference what other characters said</p>
+                        </div>
+                        <label class="relative mt-0.5 inline-flex shrink-0 cursor-pointer items-center">
+                            <input type="checkbox" id="cross_char_memory" name="cross_char_memory" class="peer sr-only"{{ if .CrossCharMemory }} checked{{ end }}>
+                            <div class="relative h-5 w-9 rounded-full bg-gray-300 after:absolute after:start-[2px] after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-twitch-dark peer-checked:after:translate-x-full peer-focus-visible:ring-2 peer-focus-visible:ring-twitch-light dark:bg-gray-600"></div>
+                        </label>
+                    </div>
+
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <label for="cross_streamer_memory" class="cursor-pointer text-sm font-medium text-slate-900 dark:text-slate-100">Cross-streamer memory</label>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">share public memories with opted-in channels</p>
+                        </div>
+                        <label class="relative mt-0.5 inline-flex shrink-0 cursor-pointer items-center">
+                            <input type="checkbox" id="cross_streamer_memory" name="cross_streamer_memory" class="peer sr-only"{{ if .CrossStreamerMemory }} checked{{ end }}>
+                            <div class="relative h-5 w-9 rounded-full bg-gray-300 after:absolute after:start-[2px] after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:bg-twitch-dark peer-checked:after:translate-x-full peer-focus-visible:ring-2 peer-focus-visible:ring-twitch-light dark:bg-gray-600"></div>
+                        </label>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="{{template "save-bar-pinned"}}">
+            {{ template "save-button" "Save" }}
+            {{ template "save-status" (newSaveStatus "settings_save_result") }}
         </div>
     </form>
-    <div class="flex flex-col justify-start pt-12 pl-6">
-        <div class="pb-1 flex">
-            <div class="font-medium">Grant control panel permissions</div>
-            {{ template "help-tip" "Permission allows to open your control panel with abilities to skip AI or TTS requests. Perfect for delegating moderation to 0$/hour janitors." }}
-        </div>
-        <div class="border w-min py-3 px-3 {{template "ui-border-clr"}}">
-            <div class="flex flex-col w-72">
-                <label for="twitch_login" class="pb-2">Twitch Username</label>
-                <input type="text" id="twitch_login" name="twitch_login" class="w-full {{template "input-class"}} py-2 px-4 items-center" placeholder="forsen" autocomplete="off"></input>
-                <div class="flex pt-4 justify-start font-bold">
-                    <div>
-                        <button class="{{template "button-2"}} py-2 px-4 w-32" hx-post="/control/grant" hx-include="[name='twitch_login']" hx-target="#control_result">Grant</button>
-                    </div>
-                    <div class="flex-grow pl-8">
-                        <button class="{{template "button-2"}} py-2 px-4 w-32" hx-post="/control/revoke" hx-include="[name='twitch_login']" hx-target="#control_result">Revoke</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="pt-4" id="control_result"></div>
-    </div>
+
+    <aside class="sticky top-24 flex flex-col gap-5">
+        {{ template "control-mods-panel" .ControlMods }}
+        {{ template "api-token-box" .TokenBox }}
+    </aside>
 </div>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+  
+  <g id="gem-body">
+    
+    <path d="M 500 120 L 820 480 L 500 880 L 180 480 Z" fill="#7e22ce" />
+
+    
+    <path d="M 500 120 L 350 480 L 180 480 Z" fill="#22d3ee" />
+
+    
+    <path d="M 180 480 L 350 480 L 500 880 Z" fill="#0891b2" />
+
+    
+    <path d="M 500 120 L 820 480 L 650 480 Z" fill="#a855f7" />
+
+    
+    <path d="M 650 480 L 820 480 L 500 880 Z" fill="#7e22ce" />
+
+    
+    <path d="M 500 120 L 650 480 L 350 480 Z" fill="#a855f7" />
+
+    
+    <path d="M 350 480 L 650 480 L 500 880 Z" fill="#7e22ce" />
+
+    
+    
+    <path d="M 366 346 C 344 380, 322 414, 306 436 C 296 449, 274 437, 284 420 C 302 392, 324 358, 344 328 C 354 314, 376 330, 366 346 Z" fill="#ffffff" />
+    
+    <circle cx="382" cy="296" r="13" fill="#ffffff" />
+
+    
+    <path d="M 476 236 C 458 290, 434 362, 420 416 C 415 434, 440 442, 448 422 C 464 368, 488 296, 502 246 C 508 226, 482 218, 476 236 Z" fill="#ffffff" />
+
+    
+    <path d="M 642 334 L 718 416 C 728 427, 710 444, 698 432 L 626 352 C 616 341, 632 323, 642 334 Z" fill="#ffffff" />
+
+    
+    <path d="M 500 120 L 350 480 L 500 880" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M 500 120 L 650 480 L 500 880" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M 180 480 L 820 480" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" />
+
+    
+    <path d="M 500 120 L 820 480 L 500 880 L 180 480 Z" fill="none" stroke="#1e1b4b" stroke-width="38" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  
+  <g id="sparkle-star-left">
+    <path d="M 150 175 Q 168 238 230 255 Q 168 272 150 335 Q 132 272 70 255 Q 132 238 150 175 Z" fill="#facc15" />
+    
+    <path d="M 230 255 Q 168 272 150 335 Q 150 272 150 255 Z" fill="#f59e0b" />
+    
+    <path d="M 150 175 Q 168 238 230 255 Q 168 272 150 335 Q 132 272 70 255 Q 132 238 150 175 Z" fill="none" stroke="#1e1b4b" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+
+  
+  <g id="sparkle-star-right">
+    <path d="M 855 635 Q 870 688 925 705 Q 870 722 855 775 Q 840 722 785 705 Q 840 688 855 635 Z" fill="#facc15" />
+    
+    <path d="M 925 705 Q 870 722 855 775 Q 855 722 855 705 Z" fill="#f59e0b" />
+    
+    <path d="M 855 635 Q 870 688 925 705 Q 870 722 855 775 Q 840 722 785 705 Q 840 688 855 635 Z" fill="none" stroke="#1e1b4b" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>

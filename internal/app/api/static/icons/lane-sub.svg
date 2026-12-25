@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="crown-clip">
+      <path d="M 96 378 C 82 320, 62 230, 56 176 C 50 132, 92 106, 126 134 C 148 152, 162 198, 178 228 C 194 186, 206 116, 224 90 C 240 66, 272 66, 288 90 C 306 116, 318 186, 334 228 C 350 198, 364 152, 386 134 C 420 106, 462 132, 456 176 C 450 230, 430 320, 416 378 C 362 414, 150 414, 96 378 Z" />
+    </clipPath>
+    <clipPath id="gem-clip">
+      <ellipse cx="256" cy="346" rx="56" ry="40" />
+    </clipPath>
+  </defs>
+
+  <g transform="translate(0, 18)">
+    <g id="crown-layer">
+      
+      <path id="crown-base" fill="#ffd426" d="M 96 378 C 82 320, 62 230, 56 176 C 50 132, 92 106, 126 134 C 148 152, 162 198, 178 228 C 194 186, 206 116, 224 90 C 240 66, 272 66, 288 90 C 306 116, 318 186, 334 228 C 350 198, 364 152, 386 134 C 420 106, 462 132, 456 176 C 450 230, 430 320, 416 378 C 362 414, 150 414, 96 378 Z" />
+
+      
+      <g clip-path="url(#crown-clip)">
+        
+        <path fill="#e69100" d="M 272 72 C 304 110, 316 188, 334 234 C 354 198, 376 146, 404 130 C 438 112, 470 136, 462 186 L 430 410 L 84 410 L 84 358 C 165 394, 344 390, 386 344 C 402 304, 414 238, 422 192 C 418 162, 394 166, 372 208 C 352 246, 326 266, 312 246 C 296 222, 284 146, 266 106 C 260 92, 264 76, 272 72 Z" />
+
+        
+        <path fill="#e69100" d="M 118 130 C 144 150, 160 198, 178 234 C 194 202, 206 156, 218 118 C 200 164, 184 238, 164 258 C 148 274, 134 240, 120 192 C 112 166, 108 142, 118 130 Z" />
+
+        
+        
+        <path fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" d="M 80 184 C 76 158, 86 142, 102 142" />
+        
+        <path fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round" d="M 224 142 C 228 114, 238 96, 252 92" />
+        
+        <path fill="none" stroke="#ffffff" stroke-width="13" stroke-linecap="round" d="M 380 168 C 388 148, 400 138, 412 140" />
+        
+        <path fill="none" stroke="#ffffff" stroke-width="12" stroke-linecap="round" d="M 116 346 C 138 354, 160 360, 182 364" />
+      </g>
+
+      
+      <path fill="none" stroke="#1e1b4b" stroke-width="20" stroke-linecap="round" d="M 90 314 C 176 346, 336 346, 422 314" />
+
+      
+      <path fill="none" stroke="#1e1b4b" stroke-width="24" stroke-linejoin="round" stroke-linecap="round" d="M 96 378 C 82 320, 62 230, 56 176 C 50 132, 92 106, 126 134 C 148 152, 162 198, 178 228 C 194 186, 206 116, 224 90 C 240 66, 272 66, 288 90 C 306 116, 318 186, 334 228 C 350 198, 364 152, 386 134 C 420 106, 462 132, 456 176 C 450 230, 430 320, 416 378 C 362 414, 150 414, 96 378 Z" />
+    </g>
+
+    <g id="center-gem">
+      
+      <ellipse cx="256" cy="346" rx="56" ry="40" fill="#9146ff" />
+
+      
+      <g clip-path="url(#gem-clip)">
+        
+        <path fill="#6422c4" d="M 300 310 C 318 338, 298 380, 246 384 C 220 386, 202 376, 198 360 C 224 374, 274 368, 292 338 C 298 328, 300 318, 300 310 Z" />
+        
+        <ellipse cx="232" cy="328" rx="15" ry="8.5" transform="rotate(-18 232 328)" fill="#ffffff" />
+        <circle cx="256" cy="322" r="5" fill="#ffffff" />
+      </g>
+
+      
+      <ellipse cx="256" cy="346" rx="56" ry="40" fill="none" stroke="#1e1b4b" stroke-width="18" stroke-linejoin="round" />
+    </g>
+  </g>
+</svg>

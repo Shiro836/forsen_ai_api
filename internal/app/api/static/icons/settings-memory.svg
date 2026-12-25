@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="brain-clip">
+      <path d="M 256 224                C 278 196, 336 196, 368 220                C 402 222, 434 248, 436 286                C 464 304, 468 352, 444 384                C 442 424, 404 452, 360 444                C 332 464, 280 462, 256 440                C 232 462, 180 464, 152 444                C 108 452, 70 424, 68 384                C 44 352, 48 304, 76 286                C 78 248, 110 222, 144 220                C 176 196, 234 196, 256 224 Z" />
+    </clipPath>
+    <clipPath id="bulb-clip">
+      <path d="M 226 198                C 224 176, 198 162, 198 134                C 198 100, 224 80, 256 80                C 288 80, 314 100, 314 134                C 314 162, 288 176, 286 198 Z" />
+    </clipPath>
+  </defs>
+
+  <g id="icon-centered" transform="translate(0, 8)">
+    
+    <g id="spark-rays">
+      
+      <rect x="245" y="28" width="22" height="36" rx="11" fill="#ffd426" stroke="#1e1b4b" stroke-width="10" stroke-linejoin="round" />
+      
+      <rect x="245" y="28" width="22" height="36" rx="11" fill="#ffd426" stroke="#1e1b4b" stroke-width="10" stroke-linejoin="round" transform="rotate(-42 256 134)" />
+      
+      <rect x="245" y="28" width="22" height="36" rx="11" fill="#ffd426" stroke="#1e1b4b" stroke-width="10" stroke-linejoin="round" transform="rotate(42 256 134)" />
+      
+      <rect x="245" y="34" width="22" height="32" rx="11" fill="#ffd426" stroke="#1e1b4b" stroke-width="10" stroke-linejoin="round" transform="rotate(-80 256 134)" />
+      
+      <rect x="245" y="34" width="22" height="32" rx="11" fill="#ffd426" stroke="#1e1b4b" stroke-width="10" stroke-linejoin="round" transform="rotate(80 256 134)" />
+    </g>
+
+    
+    <g id="brain-body">
+      
+      <path d="M 256 224                C 278 196, 336 196, 368 220                C 402 222, 434 248, 436 286                C 464 304, 468 352, 444 384                C 442 424, 404 452, 360 444                C 332 464, 280 462, 256 440                C 232 462, 180 464, 152 444                C 108 452, 70 424, 68 384                C 44 352, 48 304, 76 286                C 78 248, 110 222, 144 220                C 176 196, 234 196, 256 224 Z" fill="#ff6b7a" />
+
+      
+      <g clip-path="url(#brain-clip)">
+        
+        <path d="M 412 220                  C 445 270, 442 365, 392 405                  C 336 442, 174 446, 108 416                  C 76 402, 54 378, 46 355                  L 46 475 L 475 475 L 475 220 Z" fill="#e1445c" />
+        
+        <ellipse cx="256" cy="224" rx="44" ry="20" fill="#e1445c" />
+
+        
+        <path d="M 168 220 C 186 212, 204 214, 214 220" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" />
+        <path d="M 99 280 C 106 260, 120 248, 134 244" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" />
+        <path d="M 73 348 C 72 332, 76 318, 84 309" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" />
+      </g>
+
+      
+      <path d="M 256 224                C 278 196, 336 196, 368 220                C 402 222, 434 248, 436 286                C 464 304, 468 352, 444 384                C 442 424, 404 452, 360 444                C 332 464, 280 462, 256 440                C 232 462, 180 464, 152 444                C 108 452, 70 424, 68 384                C 44 352, 48 304, 76 286                C 78 248, 110 222, 144 220                C 176 196, 234 196, 256 224 Z" fill="none" stroke="#1e1b4b" stroke-width="20" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+
+    
+    <g id="brain-folds-and-face">
+      
+      <path d="M 256 224 L 256 270" fill="none" stroke="#1e1b4b" stroke-width="16" stroke-linecap="round" />
+      <path d="M 256 440 L 256 410" fill="none" stroke="#1e1b4b" stroke-width="16" stroke-linecap="round" />
+
+      
+      <path d="M 144 220 C 148 252, 174 268, 200 264" fill="none" stroke="#1e1b4b" stroke-width="16" stroke-linecap="round" />
+      <path d="M 76 286 C 102 288, 124 306, 124 330" fill="none" stroke="#1e1b4b" stroke-width="16" stroke-linecap="round" />
+      <path d="M 152 444 C 156 416, 178 400, 202 404" fill="none" stroke="#1e1b4b" stroke-width="16" stroke-linecap="round" />
+
+      
+      <path d="M 368 220 C 364 252, 338 268, 312 264" fill="none" stroke="#1e1b4b" stroke-width="16" stroke-linecap="round" />
+      <path d="M 436 286 C 410 288, 388 306, 388 330" fill="none" stroke="#1e1b4b" stroke-width="16" stroke-linecap="round" />
+      <path d="M 360 444 C 356 416, 334 400, 310 404" fill="none" stroke="#1e1b4b" stroke-width="16" stroke-linecap="round" />
+
+      
+      <ellipse cx="184" cy="364" rx="14" ry="8" fill="#e1445c" />
+      <ellipse cx="328" cy="364" rx="14" ry="8" fill="#e1445c" />
+
+      
+      <ellipse cx="212" cy="340" rx="15" ry="19" fill="#1e1b4b" />
+      <circle cx="206" cy="332" r="5.5" fill="#ffffff" />
+      <ellipse cx="300" cy="340" rx="15" ry="19" fill="#1e1b4b" />
+      <circle cx="294" cy="332" r="5.5" fill="#ffffff" />
+      <path d="M 240 356 Q 256 374 272 356" fill="none" stroke="#1e1b4b" stroke-width="11" stroke-linecap="round" />
+    </g>
+
+    
+    <g id="lightbulb-spark">
+      
+      <rect x="226" y="194" width="60" height="32" rx="10" fill="#94a3b8" />
+      <path d="M 258 194 L 276 194 C 282 194, 286 198, 286 204 L 286 216 C 286 222, 282 226, 276 226 L 258 226 Z" fill="#64748b" />
+      <rect x="226" y="194" width="60" height="32" rx="10" fill="none" stroke="#1e1b4b" stroke-width="14" stroke-linejoin="round" />
+
+      
+      <path d="M 226 198                C 224 176, 198 162, 198 134                C 198 100, 224 80, 256 80                C 288 80, 314 100, 314 134                C 314 162, 288 176, 286 198 Z" fill="#ffd426" />
+
+      
+      <g clip-path="url(#bulb-clip)">
+        <path d="M 278 76                  C 296 104, 294 152, 266 176                  C 248 190, 226 192, 214 188                  L 214 210 L 320 210 L 320 76 Z" fill="#f59e0b" />
+        <path d="M 218 136 C 216 114, 228 98, 246 94" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" />
+      </g>
+
+      
+      <path d="M 256 108                Q 261 130, 282 135                Q 261 140, 256 162                Q 251 140, 230 135                Q 251 130, 256 108 Z" fill="#ffffff" />
+
+      
+      <path d="M 226 198                C 224 176, 198 162, 198 134                C 198 100, 224 80, 256 80                C 288 80, 314 100, 314 134                C 314 162, 288 176, 286 198 Z" fill="none" stroke="#1e1b4b" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+  </g>
+</svg>

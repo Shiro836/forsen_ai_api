@@ -1,40 +1,20 @@
 {{ define "bd-lane-icon" }}
 {{ if eq . "bits" }}
-<svg class="h-5 w-5 shrink-0 fill-twitch-dark dark:fill-twitch-light" viewBox="0 0 24 24" aria-hidden="true">{{ template "bits-gem-facets" }}</svg>
+<img src="{{ asset "/static/icons/lane-bits.svg" }}" width="26" height="26" class="h-[26px] w-[26px] shrink-0" alt="" aria-hidden="true">
 {{ else if eq . "donation" }}
-<svg class="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="9" />
-    <path d="M15 9.2c-.5-1-1.6-1.6-3-1.6-1.8 0-3 .9-3 2.2 0 3 6 1.5 6 4.4 0 1.3-1.2 2.2-3 2.2-1.5 0-2.7-.6-3.2-1.7" />
-    <path d="M12 6v1.6M12 16.4V18" />
-</svg>
+<img src="{{ asset "/static/icons/lane-donation.svg" }}" width="26" height="26" class="h-[26px] w-[26px] shrink-0" alt="" aria-hidden="true">
 {{ else if eq . "reward" }}
-<svg class="h-5 w-5 shrink-0 text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-    <circle cx="12" cy="12" r="9" />
-    <circle cx="12" cy="12" r="4" />
-</svg>
+<img src="{{ asset "/static/icons/lane-reward.svg" }}" width="26" height="26" class="h-[26px] w-[26px] shrink-0" alt="" aria-hidden="true">
 {{ else if eq . "sub" }}
-<svg class="h-5 w-5 shrink-0 text-amber-500 dark:text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-</svg>
+<img src="{{ asset "/static/icons/lane-sub.svg" }}" width="26" height="26" class="h-[26px] w-[26px] shrink-0" alt="" aria-hidden="true">
 {{ else if eq . "raid" }}
-<svg class="h-5 w-5 shrink-0 text-sky-600 dark:text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-</svg>
+<img src="{{ asset "/static/icons/lane-raid.svg" }}" width="26" height="26" class="h-[26px] w-[26px] shrink-0" alt="" aria-hidden="true">
 {{ else if eq . "follow" }}
-<svg class="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-</svg>
+<img src="{{ asset "/static/icons/lane-follow.svg" }}" width="26" height="26" class="h-[26px] w-[26px] shrink-0" alt="" aria-hidden="true">
 {{ else if eq . "streak" }}
-<svg class="h-5 w-5 shrink-0 text-orange-600 dark:text-orange-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-</svg>
+<img src="{{ asset "/static/icons/lane-streak.svg" }}" width="26" height="26" class="h-[26px] w-[26px] shrink-0" alt="" aria-hidden="true">
 {{ else }}
-<svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-</svg>
+<img src="{{ asset "/static/icons/lane-chat.svg" }}" width="26" height="26" class="h-[26px] w-[26px] shrink-0" alt="" aria-hidden="true">
 {{ end }}
 {{ end }}
 

@@ -253,3 +253,24 @@ a {
 .chat-md th {
     font-weight: 700;
 }
+
+.settings-filter-group:has(.settings-filter-master:not(:checked)) .settings-filter-dependent {
+    opacity: 0.42;
+    transition: opacity 150ms ease;
+}
+
+.settings-memory-group:has(.settings-memory-master:not(:checked)) .settings-memory-children {
+    opacity: 0.4;
+    pointer-events: none;
+    transition: opacity 150ms ease;
+}
+
+.no-spinners::-webkit-inner-spin-button,
+.no-spinners::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.no-spinners {
+    -moz-appearance: textfield;
+}

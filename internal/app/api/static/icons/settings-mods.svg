@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="handle-clip">
+      <path d="M 474,116 C 474,80 550,80 550,116 L 543,492 L 481,492 Z" />
+    </clipPath>
+    <clipPath id="collar-clip">
+      <path d="M 462,468 C 462,448 562,448 562,468 L 594,558 C 600,578 584,594 562,594 L 462,594 C 440,594 424,578 430,558 Z" />
+    </clipPath>
+    <clipPath id="strand-1-clip">
+      <path d="M 448,582 C 402,608 346,650 318,712 C 296,760 314,804 348,804 C 380,804 402,768 420,726 C 436,688 456,640 478,590 Z" />
+    </clipPath>
+    <clipPath id="strand-2-clip">
+      <path d="M 576,582 C 622,608 678,650 706,712 C 728,760 710,804 676,804 C 644,804 622,768 604,726 C 588,688 568,640 546,590 Z" />
+    </clipPath>
+    <clipPath id="strand-3-clip">
+      <path d="M 474,584 C 442,638 400,696 392,766 C 386,820 416,858 452,854 C 488,850 500,802 504,746 C 508,694 514,640 516,586 Z" />
+    </clipPath>
+    <clipPath id="strand-4-clip">
+      <path d="M 550,584 C 582,638 624,696 632,766 C 638,820 608,858 572,854 C 536,850 524,802 520,746 C 516,694 510,640 508,586 Z" />
+    </clipPath>
+    <clipPath id="strand-5-clip">
+      <path d="M 484,586 C 474,654 466,728 472,802 C 476,852 496,876 520,874 C 544,872 562,840 558,790 C 554,722 544,650 538,586 Z" />
+    </clipPath>
+  </defs>
+
+  <g id="cartoon-mop" transform="translate(554, 470) scale(1.18) rotate(45) translate(-512, -530)">
+    
+    <g id="mop-handle">
+      <path d="M 474,116 C 474,80 550,80 550,116 L 543,492 L 481,492 Z" fill="#f59e0b" />
+      <g clip-path="url(#handle-clip)">
+        
+        <path d="M 518,80 L 562,80 L 555,500 L 515,500 Z" fill="#c26a1b" />
+        
+        <path d="M 470,130 C 498,142 526,142 554,130 L 554,146 C 526,156 498,156 470,146 Z" fill="#d97706" />
+      </g>
+      
+      <path d="M 492,158 L 496,436" stroke="#ffffff" stroke-width="11" stroke-linecap="round" />
+      <circle cx="494" cy="112" r="8" fill="#ffffff" />
+      
+      <path d="M 474,116 C 474,80 550,80 550,116 L 543,492 L 481,492 Z" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+
+    
+    <g id="mop-strands-back">
+      
+      <g id="strand-left-blue">
+        <path d="M 448,582 C 402,608 346,650 318,712 C 296,760 314,804 348,804 C 380,804 402,768 420,726 C 436,688 456,640 478,590 Z" fill="#38bdf8" />
+        <g clip-path="url(#strand-1-clip)">
+          <path d="M 450,590 C 425,650 390,728 368,776 C 350,814 320,814 320,814 L 424,826 L 490,610 Z" fill="#0284c7" />
+        </g>
+        <path d="M 332,732 C 344,704 364,674 390,646" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" />
+        <path d="M 448,582 C 402,608 346,650 318,712 C 296,760 314,804 348,804 C 380,804 402,768 420,726 C 436,688 456,640 478,590 Z" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linejoin="round" stroke-linecap="round" />
+      </g>
+
+      
+      <g id="strand-right-blue">
+        <path d="M 576,582 C 622,608 678,650 706,712 C 728,760 710,804 676,804 C 644,804 622,768 604,726 C 588,688 568,640 546,590 Z" fill="#38bdf8" />
+        <g clip-path="url(#strand-2-clip)">
+          <path d="M 606,590 C 646,636 690,698 708,750 C 720,788 700,814 666,814 L 740,814 L 725,620 Z" fill="#0284c7" />
+        </g>
+        <path d="M 612,646 C 632,670 650,698 662,726" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" />
+        <path d="M 576,582 C 622,608 678,650 706,712 C 728,760 710,804 676,804 C 644,804 622,768 604,726 C 588,688 568,640 546,590 Z" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linejoin="round" stroke-linecap="round" />
+      </g>
+    </g>
+
+    
+    <g id="mop-strands-front">
+      
+      <g id="strand-left-white">
+        <path d="M 474,584 C 442,638 400,696 392,766 C 386,820 416,858 452,854 C 488,850 500,802 504,746 C 508,694 514,640 516,586 Z" fill="#ffffff" />
+        <g clip-path="url(#strand-3-clip)">
+          <path d="M 484,590 C 474,664 462,746 446,806 C 436,846 418,864 418,864 L 520,872 L 530,590 Z" fill="#bae6fd" />
+        </g>
+        <path d="M 474,584 C 442,638 400,696 392,766 C 386,820 416,858 452,854 C 488,850 500,802 504,746 C 508,694 514,640 516,586 Z" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linejoin="round" stroke-linecap="round" />
+      </g>
+
+      
+      <g id="strand-right-white">
+        <path d="M 550,584 C 582,638 624,696 632,766 C 638,820 608,858 572,854 C 536,850 524,802 520,746 C 516,694 510,640 508,586 Z" fill="#ffffff" />
+        <g clip-path="url(#strand-4-clip)">
+          <path d="M 556,590 C 580,652 608,722 614,786 C 618,830 598,864 598,864 L 656,864 L 630,590 Z" fill="#bae6fd" />
+        </g>
+        <path d="M 550,584 C 582,638 624,696 632,766 C 638,820 608,858 572,854 C 536,850 524,802 520,746 C 516,694 510,640 508,586 Z" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linejoin="round" stroke-linecap="round" />
+      </g>
+
+      
+      <g id="strand-center-blue">
+        <path d="M 484,586 C 474,654 466,728 472,802 C 476,852 496,876 520,874 C 544,872 562,840 558,790 C 554,722 544,650 538,586 Z" fill="#38bdf8" />
+        <g clip-path="url(#strand-5-clip)">
+          <path d="M 526,586 C 534,664 544,748 540,820 C 538,858 516,884 516,884 L 578,884 L 566,586 Z" fill="#0284c7" />
+        </g>
+        <path d="M 494,644 C 488,698 486,754 490,802" fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" />
+        <path d="M 484,586 C 474,654 466,728 472,802 C 476,852 496,876 520,874 C 544,872 562,840 558,790 C 554,722 544,650 538,586 Z" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linejoin="round" stroke-linecap="round" />
+      </g>
+    </g>
+
+    
+    <g id="mop-collar">
+      <path d="M 462,468 C 462,448 562,448 562,468 L 594,558 C 600,578 584,594 562,594 L 462,594 C 440,594 424,578 430,558 Z" fill="#ef4444" />
+      <g clip-path="url(#collar-clip)">
+        
+        <path d="M 526,448 L 606,448 L 606,604 L 542,604 Z" fill="#b91c1c" />
+        
+        <path d="M 424,568 L 604,568 L 604,604 L 424,604 Z" fill="#b91c1c" />
+      </g>
+      
+      <path d="M 474,484 L 456,544" stroke="#ffffff" stroke-width="12" stroke-linecap="round" />
+      
+      <path d="M 454,510 C 488,520 536,520 570,510" fill="none" stroke="#1e1b4b" stroke-width="18" stroke-linecap="round" />
+      
+      <path d="M 462,468 C 462,448 562,448 562,468 L 594,558 C 600,578 584,594 562,594 L 462,594 C 440,594 424,578 430,558 Z" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+
+    
+    <g id="water-droplets">
+      
+      <g id="droplet-1" transform="translate(274, 816) rotate(32) scale(0.92)">
+        <path d="M 0,-34 C 14,-10 26,6 26,20 C 26,35 14,46 0,46 C -14,46 -26,35 -26,20 C -26,6 -14,-10 0,-34 Z" fill="#22d3ee" />
+        <path d="M 6,-22 C 18,0 24,14 20,28 C 16,40 4,44 -6,42 C 6,36 12,24 10,8 C 9,-4 6,-14 6,-22 Z" fill="#0891b2" />
+        <circle cx="-8" cy="14" r="7.5" fill="#ffffff" />
+        <path d="M 0,-34 C 14,-10 26,6 26,20 C 26,35 14,46 0,46 C -14,46 -26,35 -26,20 C -26,6 -14,-10 0,-34 Z" fill="none" stroke="#1e1b4b" stroke-width="19" stroke-linejoin="round" />
+      </g>
+
+      
+      <g id="droplet-2" transform="translate(662, 868) rotate(-28) scale(0.84)">
+        <path d="M 0,-34 C 14,-10 26,6 26,20 C 26,35 14,46 0,46 C -14,46 -26,35 -26,20 C -26,6 -14,-10 0,-34 Z" fill="#22d3ee" />
+        <path d="M 6,-22 C 18,0 24,14 20,28 C 16,40 4,44 -6,42 C 6,36 12,24 10,8 C 9,-4 6,-14 6,-22 Z" fill="#0891b2" />
+        <circle cx="-8" cy="14" r="7.5" fill="#ffffff" />
+        <path d="M 0,-34 C 14,-10 26,6 26,20 C 26,35 14,46 0,46 C -14,46 -26,35 -26,20 C -26,6 -14,-10 0,-34 Z" fill="none" stroke="#1e1b4b" stroke-width="20" stroke-linejoin="round" />
+      </g>
+    </g>
+  </g>
+</svg>

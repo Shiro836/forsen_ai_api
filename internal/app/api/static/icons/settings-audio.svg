@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="clip-handle">
+      <path d="M -178 48 L -72 48 L -98 218 C -102 246 -125 262 -152 258 C -179 254 -198 232 -194 204 Z" />
+    </clipPath>
+    <clipPath id="clip-rear-cap">
+      <path d="M -230 -72 C -268 -72 -294 -44 -294 0 C -294 44 -268 72 -230 72 L -198 72 L -198 -72 Z" />
+    </clipPath>
+    <clipPath id="clip-cone">
+      <path d="M -212 -74 L 96 -178 L 96 178 L -212 74 Z" />
+    </clipPath>
+    <clipPath id="clip-rim">
+      <rect x="78" y="-212" width="76" height="424" rx="38" ry="38" />
+    </clipPath>
+    <clipPath id="clip-arc-1">
+      <path d="M 217.0 -78.3 A 28 28 0 0 1 258.6 -115.8 A 173 173 0 0 1 258.6 115.8 A 28 28 0 0 1 217.0 78.3 A 117 117 0 0 0 217.0 -78.3 Z" />
+    </clipPath>
+    <clipPath id="clip-arc-2">
+      <path d="M 314.4 -144.0 A 31 31 0 0 1 363.2 -182.2 A 296 296 0 0 1 363.2 182.2 A 31 31 0 0 1 314.4 144.0 A 234 234 0 0 0 314.4 -144.0 Z" />
+    </clipPath>
+    <clipPath id="clip-arc-3">
+      <path d="M 425.1 -199.1 A 34 34 0 0 1 481.5 -237.1 A 424 424 0 0 1 481.5 237.1 A 34 34 0 0 1 425.1 199.1 A 356 356 0 0 0 425.1 -199.1 Z" />
+    </clipPath>
+  </defs>
+
+  <g id="megaphone-sticker" transform="translate(395, 535) rotate(-15)">
+    
+    <g id="handle-group">
+      
+      <rect x="-86" y="88" width="52" height="58" rx="20" fill="#38bdf8" stroke="#1e1b4b" stroke-width="28" stroke-linejoin="round" />
+      
+      <g clip-path="url(#clip-handle)">
+        <rect x="-210" y="40" width="150" height="230" fill="#ffffff" />
+        
+        <path d="M -126 40 L -60 40 L -60 270 L -148 270 C -130 220 -122 140 -126 40 Z" fill="#bae6fd" />
+      </g>
+      <path d="M -178 48 L -72 48 L -98 218 C -102 246 -125 262 -152 258 C -179 254 -198 232 -194 204 Z" fill="none" stroke="#1e1b4b" stroke-width="30" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+
+    
+    <g id="rear-cap-group">
+      <g clip-path="url(#clip-rear-cap)">
+        <rect x="-305" y="-85" width="120" height="170" fill="#ffffff" />
+        
+        <path d="M -305 12 L -190 12 L -190 85 L -305 85 Z" fill="#bae6fd" />
+      </g>
+      <path d="M -230 -72 C -268 -72 -294 -44 -294 0 C -294 44 -268 72 -230 72 L -198 72 L -198 -72 Z" fill="none" stroke="#1e1b4b" stroke-width="30" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+
+    
+    <g id="cone-group">
+      <g clip-path="url(#clip-cone)">
+        <rect x="-220" y="-190" width="330" height="380" fill="#38bdf8" />
+        
+        <path d="M -220 22 L 108 58 L 108 190 L -220 190 Z" fill="#0284c7" />
+        
+        <path d="M -165 -56 L 45 -126" stroke="#ffffff" stroke-width="26" stroke-linecap="round" />
+        <circle cx="-192" cy="-47" r="11" fill="#ffffff" />
+      </g>
+      <path d="M -212 -74 L 96 -178 L 96 178 L -212 74 Z" fill="none" stroke="#1e1b4b" stroke-width="30" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+
+    
+    <g id="rim-group">
+      <g clip-path="url(#clip-rim)">
+        <rect x="70" y="-220" width="95" height="440" fill="#ffffff" />
+        
+        <path d="M 70 40 L 165 40 L 165 220 L 70 220 Z" fill="#bae6fd" />
+      </g>
+      <rect x="78" y="-212" width="76" height="424" rx="38" ry="38" fill="none" stroke="#1e1b4b" stroke-width="30" stroke-linejoin="round" />
+      
+      <ellipse cx="132" cy="0" rx="22" ry="152" fill="#1e1b4b" />
+    </g>
+
+    
+    <g id="arc-1-group">
+      <g clip-path="url(#clip-arc-1)">
+        <rect x="200" y="-140" width="120" height="280" fill="#22d3ee" />
+        
+        <rect x="200" y="12" width="120" height="130" fill="#0891b2" />
+        
+        <path d="M 244 -90 A 145 145 0 0 1 268 -30" fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round" />
+      </g>
+      <path d="M 217.0 -78.3 A 28 28 0 0 1 258.6 -115.8 A 173 173 0 0 1 258.6 115.8 A 28 28 0 0 1 217.0 78.3 A 117 117 0 0 0 217.0 -78.3 Z" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linejoin="round" />
+    </g>
+
+    
+    <g id="arc-2-group">
+      <g clip-path="url(#clip-arc-2)">
+        <rect x="300" y="-200" width="130" height="400" fill="#fde047" />
+        
+        <rect x="300" y="18" width="130" height="190" fill="#eab308" />
+        
+        <path d="M 350 -146 A 265 265 0 0 1 388 -42" fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round" />
+      </g>
+      <path d="M 314.4 -144.0 A 31 31 0 0 1 363.2 -182.2 A 296 296 0 0 1 363.2 182.2 A 31 31 0 0 1 314.4 144.0 A 234 234 0 0 0 314.4 -144.0 Z" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linejoin="round" />
+    </g>
+
+    
+    <g id="arc-3-group">
+      <g clip-path="url(#clip-arc-3)">
+        <rect x="410" y="-260" width="145" height="520" fill="#22d3ee" />
+        
+        <rect x="410" y="24" width="145" height="240" fill="#0891b2" />
+        
+        <path d="M 464 -198 A 390 390 0 0 1 510 -58" fill="none" stroke="#ffffff" stroke-width="18" stroke-linecap="round" />
+      </g>
+      <path d="M 425.1 -199.1 A 34 34 0 0 1 481.5 -237.1 A 424 424 0 0 1 481.5 237.1 A 34 34 0 0 1 425.1 199.1 A 356 356 0 0 0 425.1 -199.1 Z" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linejoin="round" />
+    </g>
+  </g>
+</svg>

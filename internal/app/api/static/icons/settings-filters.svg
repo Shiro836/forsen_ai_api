@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    
+    <clipPath id="page-clip">
+      <path d="M 152 176 L 872 176 A 56 56 0 0 1 928 232 L 928 798 Q 872 856 798 912 L 152 912 A 56 56 0 0 1 96 856 L 96 232 A 56 56 0 0 1 152 176 Z" />
+    </clipPath>
+    
+    <clipPath id="header-clip">
+      <path d="M 152 176 L 872 176 A 56 56 0 0 1 928 232 L 928 358 L 96 358 L 96 232 A 56 56 0 0 1 152 176 Z" />
+    </clipPath>
+  </defs>
+
+  
+  <g id="calendar-stack">
+    <path d="M 96 810 L 96 892 A 56 56 0 0 0 152 948 L 872 948 A 56 56 0 0 0 928 892 L 928 760 Z" fill="#cbd5e1" stroke="#1e1b4b" stroke-width="26" stroke-linejoin="round" stroke-linecap="round" />
+    
+    <path d="M 104 862 L 104 880 A 48 48 0 0 0 152 928 L 872 928 A 48 48 0 0 0 920 880 L 920 784 Z" fill="#e2e8f0" />
+    
+    <path d="M 768 912 L 872 912 A 56 56 0 0 0 928 856 L 928 765 L 768 912 Z" fill="#e2e8f0" />
+    
+    <path d="M 798 912 Q 862 878 928 798 L 914 872 Q 876 904 798 912 Z" fill="#94a3b8" />
+  </g>
+
+  
+  <g id="calendar-body">
+    <g clip-path="url(#page-clip)">
+      
+      <rect x="88" y="170" width="848" height="750" fill="#fffdf5" />
+      
+      <path d="M 96 870 L 928 870 L 928 912 L 96 912 Z" fill="#fef3c7" />
+      
+      <rect x="96" y="358" width="832" height="24" fill="#e2e8f0" />
+      
+      <rect x="114" y="368" width="18" height="506" rx="9" fill="#ffffff" />
+    </g>
+
+    
+    <g clip-path="url(#header-clip)">
+      <rect x="88" y="170" width="848" height="196" fill="#e11d48" />
+      
+      <rect x="88" y="176" width="848" height="52" fill="#f43f5e" />
+      
+      <rect x="88" y="324" width="848" height="34" fill="#be123c" />
+      
+      <rect x="148" y="196" width="108" height="20" rx="10" fill="#ffffff" opacity="0.92" />
+      <circle cx="278" cy="206" r="10" fill="#ffffff" opacity="0.92" />
+    </g>
+
+    
+    <line x1="96" y1="358" x2="928" y2="358" stroke="#1e1b4b" stroke-width="24" stroke-linecap="round" />
+
+    
+    <path d="M 152 176 L 872 176 A 56 56 0 0 1 928 232 L 928 798 Q 868 856 798 912 L 152 912 A 56 56 0 0 1 96 856 L 96 232 A 56 56 0 0 1 152 176 Z" fill="none" stroke="#1e1b4b" stroke-width="26" stroke-linejoin="round" stroke-linecap="round" />
+
+    
+    <circle cx="298" cy="256" r="30" fill="#1e1b4b" />
+    <circle cx="678" cy="256" r="30" fill="#1e1b4b" />
+  </g>
+
+  
+  <g id="calendar-digits" fill="#1e1b4b">
+    
+    <path d="M 206 406 L 266 406 L 266 782 L 196 782 L 196 486 L 146 512 L 146 446 Z" stroke="#1e1b4b" stroke-width="10" stroke-linejoin="round" />
+
+    
+    <path fill-rule="evenodd" d="       M 348 406 L 426 406 Q 472 406 472 452 L 472 736 Q 472 782 426 782 L 316 782 L 316 716 L 404 716 L 404 638 L 348 638 Q 302 638 302 592 L 302 452 Q 302 406 348 406 Z       M 364 468 L 364 576 L 410 576 L 410 468 Z" stroke="#1e1b4b" stroke-width="10" stroke-linejoin="round" />
+
+    
+    <path fill-rule="evenodd" d="       M 550 406 L 628 406 Q 674 406 674 452 L 674 556 Q 674 584 650 594 Q 674 604 674 632 L 674 736 Q 674 782 628 782 L 550 782 Q 504 782 504 736 L 504 632 Q 504 604 528 594 Q 504 584 504 556 L 504 452 Q 504 406 550 406 Z       M 566 466 L 566 562 L 612 562 L 612 466 Z       M 566 626 L 566 722 L 612 722 L 612 626 Z" stroke="#1e1b4b" stroke-width="10" stroke-linejoin="round" />
+
+    
+    <path fill-rule="evenodd" d="       M 784 406 L 850 406 L 850 638 L 876 638 L 876 704 L 850 704 L 850 782 L 784 782 L 784 704 L 704 704 L 704 634 Z       M 784 510 L 752 638 L 784 638 Z" stroke="#1e1b4b" stroke-width="10" stroke-linejoin="round" />
+  </g>
+
+  
+  <g id="calendar-curl">
+    <path d="M 798 912 Q 800 834 832 804 Q 864 794 928 798 Q 878 864 798 912 Z" fill="#f1f5f9" stroke="#1e1b4b" stroke-width="24" stroke-linejoin="round" stroke-linecap="round" />
+    
+    <path d="M 818 880 Q 824 830 842 816 Q 864 810 894 812 Q 862 850 818 880 Z" fill="#ffffff" />
+  </g>
+
+  
+  <g id="calendar-rings">
+    
+    <path d="M 298 256 L 298 126 A 35 35 0 0 1 368 126 L 368 208" fill="none" stroke="#1e1b4b" stroke-width="64" stroke-linecap="round" />
+    <path d="M 298 256 L 298 126 A 35 35 0 0 1 368 126 L 368 208" fill="none" stroke="#475569" stroke-width="26" stroke-linecap="round" />
+    <path d="M 292 180 L 292 126 A 29 29 0 0 1 326 98" fill="none" stroke="#cbd5e1" stroke-width="10" stroke-linecap="round" />
+
+    
+    <path d="M 678 256 L 678 126 A 35 35 0 0 1 748 126 L 748 208" fill="none" stroke="#1e1b4b" stroke-width="64" stroke-linecap="round" />
+    <path d="M 678 256 L 678 126 A 35 35 0 0 1 748 126 L 748 208" fill="none" stroke="#475569" stroke-width="26" stroke-linecap="round" />
+    <path d="M 672 180 L 672 126 A 29 29 0 0 1 706 98" fill="none" stroke="#cbd5e1" stroke-width="10" stroke-linecap="round" />
+  </g>
+</svg>

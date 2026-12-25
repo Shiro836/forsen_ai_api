@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    
+    <path id="cyan-bubble-shape" d="M -130,0 C -130,-74 -82,-104 0,-104 C 82,-104 130,-74 130,0 C 130,42 114,76 86,93 C 92,112 104,132 116,146 C 120,151 116,156 110,154 C 88,148 60,130 42,102 C 28,104 14,105 0,105 C -82,105 -130,74 -130,0 Z" />
+    <clipPath id="clip-cyan">
+      <use href="#cyan-bubble-shape" />
+    </clipPath>
+
+    
+    <path id="purple-bubble-shape" d="M -150,0 C -150,-85 -95,-118 0,-118 C 95,-118 150,-85 150,0 C 150,82 95,115 0,115 C -20,115 -35,114 -50,112 C -72,140 -98,162 -120,166 C -126,167 -130,162 -127,156 C -116,136 -105,118 -102,102 C -134,82 -150,46 -150,0 Z" />
+    <clipPath id="clip-purple">
+      <use href="#purple-bubble-shape" />
+    </clipPath>
+  </defs>
+
+  
+  <g id="cyan-bubble" transform="translate(318, 177) rotate(8)">
+    <g clip-path="url(#clip-cyan)">
+      
+      <rect x="-160" y="-130" width="320" height="310" fill="#22d3ee" />
+      
+      <path d="M -140,32 C -75,78 12,82 68,64 C 106,52 124,18 136,-32 L 155,175 L -155,175 Z" fill="#0284c7" />
+      
+      <path d="M -56,-76 C -24,-86 16,-86 46,-73" fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round" />
+      <circle cx="70" cy="-61" r="8" fill="#ffffff" />
+    </g>
+    
+    <use href="#cyan-bubble-shape" fill="none" stroke="#1e1b4b" stroke-width="24" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+
+  
+  <g id="purple-bubble" transform="translate(205, 262) rotate(-6)">
+    <g clip-path="url(#clip-purple)">
+      
+      <rect x="-175" y="-140" width="350" height="330" fill="#9146ff" />
+      
+      <path d="M -160,36 C -108,86 -20,96 52,80 C 114,66 144,20 156,-40 L 175,190 L -175,190 Z" fill="#6d28d9" />
+      
+      <path d="M -112,-28 C -104,-58 -78,-78 -44,-86" fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round" />
+      <circle cx="-16" cy="-91" r="8" fill="#ffffff" />
+    </g>
+    
+    <circle cx="-66" cy="4" r="21" fill="#ffffff" />
+    <circle cx="0" cy="-2" r="21" fill="#ffffff" />
+    <circle cx="66" cy="4" r="21" fill="#ffffff" />
+    
+    <use href="#purple-bubble-shape" fill="none" stroke="#1e1b4b" stroke-width="24" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+</svg>

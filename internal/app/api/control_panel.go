@@ -14,10 +14,12 @@ import (
 	"html/template"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/gorilla/websocket"
+	"github.com/jackc/pgx/v5"
 	"github.com/nicklaw5/helix/v2"
 )
 
@@ -562,6 +564,19 @@ type actionMessage struct {
 	Action ActionString `json:"action"`
 }
 
+func (api *API) renderControlModsPanel(w http.ResponseWriter, r *http.Request, user *db.User, status, errMsg string) {
+	mods, err := api.db.GetRelationsForTarget(r.Context(), user.TwitchUserID, db.RelationTypeModerating)
+	if err != nil && errMsg == "" {
+		errMsg = "failed to load moderators"
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = html.ExecuteTemplate(w, "control-mods-panel", &controlModsPanel{
+		Mods:   mods,
+		Status: status,
+		Error:  errMsg,
+	})
+}
+
 func (api *API) controlPanelGrant(w http.ResponseWriter, r *http.Request) {
 	user := ctxstore.GetUser(r.Context())
 	if user == nil {
@@ -570,60 +585,58 @@ func (api *API) controlPanelGrant(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetLogin := r.FormValue("twitch_login")
+	panelMode := r.Header.Get("HX-Target") == "control_mods"
+	respondErr := func(code int, msg string) {
+		if panelMode {
+			api.renderControlModsPanel(w, r, user, "", msg)
+			return
+		}
+		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
+			ErrorCode:    code,
+			ErrorMessage: msg,
+		})
+	}
+
+	targetLogin := strings.TrimPrefix(strings.TrimSpace(r.FormValue("twitch_login")), "@")
 	if len(targetLogin) == 0 {
-		targetLogin = r.FormValue("twitch_login_2")
+		targetLogin = strings.TrimPrefix(strings.TrimSpace(r.FormValue("twitch_login_2")), "@")
 	}
 	if len(targetLogin) == 0 {
-		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
-			ErrorCode:    http.StatusBadRequest,
-			ErrorMessage: "No user provided",
-		})
-
+		respondErr(http.StatusBadRequest, "enter a Twitch username")
 		return
 	}
 
 	twitchAPI, err := api.helixForUser(r.Context(), user)
 	if err != nil {
-		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
-			ErrorCode:    http.StatusInternalServerError,
-			ErrorMessage: "twitch client err: " + err.Error(),
-		})
-
+		respondErr(http.StatusInternalServerError, "twitch client err: "+err.Error())
 		return
 	}
 
 	resp, err := twitchAPI.GetUsers(&helix.UsersParams{
-		Logins: []string{
-			targetLogin,
-		},
+		Logins: []string{targetLogin},
 	})
 	if err != nil {
-		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
-			ErrorCode:    http.StatusInternalServerError,
-			ErrorMessage: fmt.Sprintf("twitch get users err: %v", err),
-		})
-
+		respondErr(http.StatusInternalServerError, fmt.Sprintf("twitch get users err: %v", err))
 		return
 	}
 	if resp == nil || len(resp.Data.Users) == 0 {
+		if panelMode {
+			api.renderControlModsPanel(w, r, user, "", "user not found")
+			return
+		}
 		_, _ = w.Write([]byte("user not found"))
-
 		return
 	}
 
 	targetUserID, err := strconv.Atoi(resp.Data.Users[0].ID)
 	if err != nil {
-		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
-			ErrorCode:    http.StatusInternalServerError,
-			ErrorMessage: fmt.Sprintf("twitch get users err: %v", err),
-		})
-
+		respondErr(http.StatusInternalServerError, fmt.Sprintf("twitch get users err: %v", err))
 		return
 	}
 
+	canonicalLogin := resp.Data.Users[0].Login
 	_, err = api.db.AddRelation(r.Context(), &db.Relation{
-		TwitchLogin1:  targetLogin,
+		TwitchLogin1:  canonicalLogin,
 		TwitchUserID1: targetUserID,
 
 		TwitchLogin2:  user.TwitchLogin,
@@ -631,12 +644,17 @@ func (api *API) controlPanelGrant(w http.ResponseWriter, r *http.Request) {
 
 		RelationType: db.RelationTypeModerating,
 	})
-	if err != nil {
-		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
-			ErrorCode:    http.StatusInternalServerError,
-			ErrorMessage: fmt.Sprintf("failed to add relation: %v", err),
-		})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		respondErr(http.StatusInternalServerError, fmt.Sprintf("failed to add relation: %v", err))
+		return
+	}
 
+	if panelMode {
+		msg := "granted " + canonicalLogin
+		if errors.Is(err, pgx.ErrNoRows) {
+			msg = canonicalLogin + " already has access"
+		}
+		api.renderControlModsPanel(w, r, user, msg, "")
 		return
 	}
 
@@ -651,59 +669,69 @@ func (api *API) controlPanelRevoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetLogin := r.FormValue("twitch_login")
+	panelMode := r.Header.Get("HX-Target") == "control_mods"
+	respondErr := func(code int, msg string) {
+		if panelMode {
+			api.renderControlModsPanel(w, r, user, "", msg)
+			return
+		}
+		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
+			ErrorCode:    code,
+			ErrorMessage: msg,
+		})
+	}
+
+	targetLogin := strings.TrimPrefix(strings.TrimSpace(r.FormValue("twitch_login")), "@")
 	if len(targetLogin) == 0 {
-		targetLogin = r.FormValue("twitch_login_2")
+		targetLogin = strings.TrimPrefix(strings.TrimSpace(r.FormValue("twitch_login_2")), "@")
 	}
-	if len(targetLogin) == 0 {
-		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
-			ErrorCode:    http.StatusBadRequest,
-			ErrorMessage: "No user provided",
+
+	var targetUserID int
+	if rawID := strings.TrimSpace(r.FormValue("twitch_user_id")); rawID != "" {
+		id, err := strconv.Atoi(rawID)
+		if err != nil {
+			respondErr(http.StatusBadRequest, "invalid user id")
+			return
+		}
+		targetUserID = id
+	} else {
+		if len(targetLogin) == 0 {
+			respondErr(http.StatusBadRequest, "No user provided")
+			return
+		}
+
+		twitchAPI, err := api.helixForUser(r.Context(), user)
+		if err != nil {
+			respondErr(http.StatusInternalServerError, "twitch client err: "+err.Error())
+			return
+		}
+
+		resp, err := twitchAPI.GetUsers(&helix.UsersParams{
+			Logins: []string{targetLogin},
 		})
+		if err != nil {
+			respondErr(http.StatusInternalServerError, fmt.Sprintf("twitch get users err: %v", err))
+			return
+		}
+		if resp == nil || len(resp.Data.Users) == 0 {
+			if panelMode {
+				api.renderControlModsPanel(w, r, user, "", "user not found")
+				return
+			}
+			_, _ = w.Write([]byte("user not found"))
+			return
+		}
 
-		return
+		id, err := strconv.Atoi(resp.Data.Users[0].ID)
+		if err != nil {
+			respondErr(http.StatusInternalServerError, fmt.Sprintf("twitch get users err: %v", err))
+			return
+		}
+		targetUserID = id
+		targetLogin = resp.Data.Users[0].Login
 	}
 
-	twitchAPI, err := api.helixForUser(r.Context(), user)
-	if err != nil {
-		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
-			ErrorCode:    http.StatusInternalServerError,
-			ErrorMessage: "twitch client err: " + err.Error(),
-		})
-
-		return
-	}
-
-	resp, err := twitchAPI.GetUsers(&helix.UsersParams{
-		Logins: []string{
-			targetLogin,
-		},
-	})
-	if err != nil {
-		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
-			ErrorCode:    http.StatusInternalServerError,
-			ErrorMessage: fmt.Sprintf("twitch get users err: %v", err),
-		})
-
-		return
-	}
-	if resp == nil || len(resp.Data.Users) == 0 {
-		_, _ = w.Write([]byte("user not found"))
-
-		return
-	}
-
-	targetUserID, err := strconv.Atoi(resp.Data.Users[0].ID)
-	if err != nil {
-		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
-			ErrorCode:    http.StatusInternalServerError,
-			ErrorMessage: fmt.Sprintf("twitch get users err: %v", err),
-		})
-
-		return
-	}
-
-	err = api.db.RemoveRelation(r.Context(), &db.Relation{
+	err := api.db.RemoveRelation(r.Context(), &db.Relation{
 		TwitchLogin1:  targetLogin,
 		TwitchUserID1: targetUserID,
 
@@ -713,11 +741,16 @@ func (api *API) controlPanelRevoke(w http.ResponseWriter, r *http.Request) {
 		RelationType: db.RelationTypeModerating,
 	})
 	if err != nil {
-		_ = html.ExecuteTemplate(w, "error.html", &htmlErr{
-			ErrorCode:    http.StatusInternalServerError,
-			ErrorMessage: fmt.Sprintf("failed to remove relation: %v", err),
-		})
+		respondErr(http.StatusInternalServerError, fmt.Sprintf("failed to remove relation: %v", err))
+		return
+	}
 
+	if panelMode {
+		msg := "revoked"
+		if targetLogin != "" {
+			msg = "revoked " + targetLogin
+		}
+		api.renderControlModsPanel(w, r, user, msg, "")
 		return
 	}
 

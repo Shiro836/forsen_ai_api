@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
 )
 
@@ -132,5 +133,54 @@ func (db *DB) GetRelations(ctx context.Context, user *User, relationType Relatio
 		return nil, fmt.Errorf("failed to get relations: %w", err)
 	}
 
+	return relations, nil
+}
+
+// GetRelationsForTarget returns all relations targeting targetTwitchUserID (e.g.
+// moderators granted access to a streamer's control panel), sorted by login.
+func (db *DB) GetRelationsForTarget(ctx context.Context, targetTwitchUserID int, relationType RelationType) ([]Relation, error) {
+	query, args, err := psql.Select(
+		"id",
+		"twitch_login_1",
+		"twitch_user_id_1",
+		"twitch_login_2",
+		"twitch_user_id_2",
+		"relation_type",
+	).
+		From("relations").
+		Where(sq.Eq{
+			"twitch_user_id_2": targetTwitchUserID,
+			"relation_type":    relationType,
+		}).
+		OrderBy("LOWER(twitch_login_1) ASC").
+		ToSql()
+	if err != nil {
+		return nil, fmt.Errorf("build target relations query: %w", err)
+	}
+
+	rows, err := db.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query target relations: %w", err)
+	}
+	defer rows.Close()
+
+	var relations []Relation
+	for rows.Next() {
+		var r Relation
+		if err := rows.Scan(
+			&r.ID,
+			&r.TwitchLogin1,
+			&r.TwitchUserID1,
+			&r.TwitchLogin2,
+			&r.TwitchUserID2,
+			&r.RelationType,
+		); err != nil {
+			return nil, fmt.Errorf("scan target relation: %w", err)
+		}
+		relations = append(relations, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate target relations: %w", err)
+	}
 	return relations, nil
 }

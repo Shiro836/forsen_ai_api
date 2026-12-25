@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <path id="main-heart-shape" d="M 0 -76 C -28 -154, -138 -168, -174 -84 C -206 -10, -134 90, 0 164 C 134 90, 206 -10, 174 -84 C 138 -168, 28 -154, 0 -76 Z" />
+    <clipPath id="main-heart-clip">
+      <use href="#main-heart-shape" />
+    </clipPath>
+
+    <path id="mini-heart-shape" d="M 0 -22 C -8 -44, -40 -48, -50 -24 C -59 -3, -38 26, 0 47 C 38 26, 59 -3, 50 -24 C 40 -48, 8 -44, 0 -22 Z" />
+    <clipPath id="mini-heart-clip">
+      <use href="#mini-heart-shape" />
+    </clipPath>
+  </defs>
+
+  
+  <g id="main-heart" transform="translate(220, 286) rotate(-11) scale(0.96)">
+    
+    <use href="#main-heart-shape" fill="#ff2a55" />
+
+    
+    <g clip-path="url(#main-heart-clip)">
+      <path d="M 132 -140 C 165 -35, 110 85, -78 154 L 210 190 L 215 -160 Z" fill="#c8103c" />
+    </g>
+
+    
+    <path d="M -134 -34 C -144 -72, -118 -116, -68 -120 C -55 -121, -50 -104, -64 -99 C -96 -88, -112 -64, -111 -34 C -111 -21, -130 -20, -134 -34 Z" fill="#ffffff" />
+    <ellipse cx="-126" cy="-2" rx="11" ry="14" transform="rotate(-14 -126 -2)" fill="#ffffff" />
+
+    
+    <use href="#main-heart-shape" fill="none" stroke="#1e1b4b" stroke-width="25" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+
+  
+  <g id="mini-heart" transform="translate(414, 116) rotate(15) scale(0.94)">
+    
+    <use href="#mini-heart-shape" fill="#ff6b9d" />
+
+    
+    <g clip-path="url(#mini-heart-clip)">
+      <path d="M 26 -38 C 42 -6, 26 24, -16 44 L 65 60 L 65 -50 Z" fill="#db2777" />
+    </g>
+
+    
+    <ellipse cx="-24" cy="-18" rx="9" ry="12" transform="rotate(28 -24 -18)" fill="#ffffff" />
+
+    
+    <use href="#mini-heart-shape" fill="none" stroke="#1e1b4b" stroke-width="21" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+</svg>

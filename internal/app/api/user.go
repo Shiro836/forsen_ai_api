@@ -11,23 +11,35 @@ import (
 	"strings"
 )
 
+type controlModsPanel struct {
+	Mods   []db.Relation
+	Status string
+	Error  string
+}
+
+type apiTokenBox struct {
+	Token  string
+	Status string
+}
+
 type filters struct {
-	Filters                   string
-	CustomFilterPrompt        string
-	TtsLimit                  int
-	MaxSfxCount               int
-	SfxTotalLimit             int
-	MaxSingCount              int
-	AgenticMaxTurns           int
-	Token                     string
-	CloseRedemptions          bool
-	ChatCommands              bool
-	DisableAudioNormalization bool
-	DisableLLMFilter          bool
-	DisableRegexFilter        bool
-	EnableMemory              bool
-	CrossCharMemory           bool
-	CrossStreamerMemory       bool
+	Filters                  string
+	CustomFilterPrompt       string
+	TtsLimit                 int
+	MaxSfxCount              int
+	SfxTotalLimit            int
+	MaxSingCount             int
+	AgenticMaxTurns          int
+	TokenBox                 apiTokenBox
+	CloseRedemptions         bool
+	ChatCommands             bool
+	EnableAudioNormalization bool
+	EnableLLMFilter          bool
+	EnableRegexFilter        bool
+	EnableMemory             bool
+	CrossCharMemory          bool
+	CrossStreamerMemory      bool
+	ControlMods              controlModsPanel
 }
 
 func (api *API) filters(r *http.Request) template.HTML {
@@ -45,6 +57,13 @@ func (api *API) filters(r *http.Request) template.HTML {
 			ErrorCode:    http.StatusInternalServerError,
 			ErrorMessage: "failed to get user settings: " + err.Error(),
 		})
+	}
+
+	mods, modsErr := api.db.GetRelationsForTarget(r.Context(), user.TwitchUserID, db.RelationTypeModerating)
+	modsPanel := controlModsPanel{Mods: mods}
+	if modsErr != nil {
+		api.logger.Warn("failed to load control panel moderators", "user", user.TwitchLogin, "err", modsErr)
+		modsPanel.Error = "failed to load moderators"
 	}
 
 	ttsLimit := db.DefaultTtsLimitSeconds
@@ -68,22 +87,23 @@ func (api *API) filters(r *http.Request) template.HTML {
 	}
 
 	return getHtml("filters.html", &filters{
-		Filters:                   settings.Filters,
-		CustomFilterPrompt:        settings.CustomFilterPrompt,
-		TtsLimit:                  ttsLimit,
-		MaxSfxCount:               maxSfxCount,
-		SfxTotalLimit:             sfxTotalLimit,
-		MaxSingCount:              maxSingCount,
-		AgenticMaxTurns:           settings.MaxAgenticTurns(),
-		Token:                     settings.Token,
-		CloseRedemptions:          settings.CloseRedemptions,
-		ChatCommands:              settings.ChatCommands,
-		DisableAudioNormalization: settings.DisableAudioNormalization,
-		DisableLLMFilter:          settings.DisableLLMFilter,
-		DisableRegexFilter:        settings.DisableRegexFilter,
-		EnableMemory:              settings.MemoryEnabled(),
-		CrossCharMemory:           settings.CrossCharMemory,
-		CrossStreamerMemory:       settings.CrossStreamerMemory,
+		Filters:                  settings.Filters,
+		CustomFilterPrompt:       settings.CustomFilterPrompt,
+		TtsLimit:                 ttsLimit,
+		MaxSfxCount:              maxSfxCount,
+		SfxTotalLimit:            sfxTotalLimit,
+		MaxSingCount:             maxSingCount,
+		AgenticMaxTurns:          settings.MaxAgenticTurns(),
+		TokenBox:                 apiTokenBox{Token: settings.Token},
+		CloseRedemptions:         settings.CloseRedemptions,
+		ChatCommands:             settings.ChatCommands,
+		EnableAudioNormalization: !settings.DisableAudioNormalization,
+		EnableLLMFilter:          !settings.DisableLLMFilter,
+		EnableRegexFilter:        !settings.DisableRegexFilter,
+		EnableMemory:             settings.MemoryEnabled(),
+		CrossCharMemory:          settings.CrossCharMemory,
+		CrossStreamerMemory:      settings.CrossStreamerMemory,
+		ControlMods:              modsPanel,
 	})
 }
 
@@ -99,6 +119,15 @@ func (api *API) regenerateToken(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		_, _ = w.Write([]byte("failed to generate token"))
+		return
+	}
+
+	if r.Header.Get("HX-Target") == "api_token_box" {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_ = html.ExecuteTemplate(w, "api-token-box", &apiTokenBox{
+			Token:  token,
+			Status: "new token generated",
+		})
 		return
 	}
 
@@ -151,9 +180,9 @@ func applyFiltersForm(settings *db.UserSettings, form url.Values) error {
 	settings.CustomFilterPrompt = strings.TrimSpace(form.Get("custom_filter_prompt"))
 	settings.CloseRedemptions = form.Get("close_redemptions") == "on"
 	settings.ChatCommands = form.Get("chat_commands") == "on"
-	settings.DisableAudioNormalization = form.Get("disable_audio_normalization") == "on"
-	settings.DisableLLMFilter = form.Get("disable_llm_filter") == "on"
-	settings.DisableRegexFilter = form.Get("disable_regex_filter") == "on"
+	settings.DisableAudioNormalization = form.Get("enable_audio_normalization") != "on"
+	settings.DisableLLMFilter = form.Get("enable_llm_filter") != "on"
+	settings.DisableRegexFilter = form.Get("enable_regex_filter") != "on"
 	settings.DisableMemory = form.Get("enable_memory") != "on"
 	settings.CrossCharMemory = form.Get("cross_char_memory") == "on"
 	settings.CrossStreamerMemory = form.Get("cross_streamer_memory") == "on"

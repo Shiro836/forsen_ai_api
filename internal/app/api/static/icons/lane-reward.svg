@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
+  <defs>
+    
+    <clipPath id="front-rim-clip">
+      <ellipse cx="0" cy="0" rx="375" ry="325" />
+    </clipPath>
+    
+    <clipPath id="purple-face-clip">
+      <ellipse cx="0" cy="0" rx="280" ry="238" />
+    </clipPath>
+    
+    <clipPath id="side-rim-clip">
+      <path d="M -375,0 L -375,82 A 375 325 0 0 0 375,82 L 375,0 A 375 325 0 0 1 -375,0 Z" />
+    </clipPath>
+    
+    <clipPath id="ticket-clip">
+      <path d="M -155,-76 A 22 22 0 0 1 -133,-98 L 133,-98 A 22 22 0 0 1 155,-76 L 155,-34 A 34 34 0 0 0 155,34 L 155,76 A 22 22 0 0 1 133,98 L -133,98 A 22 22 0 0 1 -155,76 L -155,34 A 34 34 0 0 0 -155,-34 Z" />
+    </clipPath>
+  </defs>
+
+  <g id="arcade-reward-token" transform="translate(492, 482) rotate(-14)">
+    
+    <g id="coin-side-edge">
+      <path d="M -375,0 L -375,82 A 375 325 0 0 0 375,82 L 375,0 A 375 325 0 0 1 -375,0 Z" fill="#ffc815" />
+      
+      <g clip-path="url(#side-rim-clip)">
+        <path d="M 35,280 C 120,275 260,220 390,115 L 390,420 L 35,420 Z" fill="#d97706" />
+        
+        <path d="M -335,140 C -310,185 -275,220 -230,248" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round" />
+      </g>
+      
+      <path d="M -375,0 L -375,82 A 375 325 0 0 0 375,82 L 375,0" fill="none" stroke="#1e1b4b" stroke-width="28" stroke-linejoin="round" stroke-linecap="round" />
+    </g>
+
+    
+    <g id="coin-front-rim">
+      <ellipse cx="0" cy="0" rx="375" ry="325" fill="#ffc815" />
+      
+      <g clip-path="url(#front-rim-clip)">
+        <path d="M 355,-110 C 375,160 190,340 -95,330 C 110,295 305,155 355,-110 Z" fill="#d97706" />
+        
+        <path d="M -295,-145 A 330 282 0 0 1 -75,-275" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" />
+        <circle cx="-325" cy="-95" r="11" fill="#ffffff" />
+      </g>
+      <ellipse cx="0" cy="0" rx="375" ry="325" fill="none" stroke="#1e1b4b" stroke-width="28" />
+    </g>
+
+    
+    <g id="coin-purple-face">
+      <ellipse cx="0" cy="0" rx="280" ry="238" fill="#9146ff" />
+      <g clip-path="url(#purple-face-clip)">
+        
+        <path d="M -265,95 C -305,-115 -140,-260 125,-235 C -75,-215 -245,-95 -265,95 Z" fill="#6425c9" />
+        
+        <path d="M 155,145 A 225 188 0 0 0 232,48" fill="none" stroke="#ffffff" stroke-width="16" stroke-linecap="round" />
+      </g>
+      <ellipse cx="0" cy="0" rx="280" ry="238" fill="none" stroke="#1e1b4b" stroke-width="24" />
+    </g>
+
+    
+    <g id="star-ticket-emblem" transform="translate(0, 4)">
+      
+      <path transform="translate(12, 16)" d="M -155,-76 A 22 22 0 0 1 -133,-98 L 133,-98 A 22 22 0 0 1 155,-76 L 155,-34 A 34 34 0 0 0 155,34 L 155,76 A 22 22 0 0 1 133,98 L -133,98 A 22 22 0 0 1 -155,76 L -155,34 A 34 34 0 0 0 -155,-34 Z" fill="#6425c9" stroke="#6425c9" stroke-width="20" stroke-linejoin="round" />
+      
+      <path d="M -155,-76 A 22 22 0 0 1 -133,-98 L 133,-98 A 22 22 0 0 1 155,-76 L 155,-34 A 34 34 0 0 0 155,34 L 155,76 A 22 22 0 0 1 133,98 L -133,98 A 22 22 0 0 1 -155,76 L -155,34 A 34 34 0 0 0 -155,-34 Z" fill="#ffc815" />
+      
+      <g clip-path="url(#ticket-clip)">
+        <path d="M -165,70 L 110,70 C 132,70 135,55 135,34 L 135,-105 L 175,-105 L 175,115 L -165,115 Z" fill="#d97706" />
+        <path d="M -126,-74 L -48,-74" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" />
+      </g>
+      
+      <path d="M -155,-76 A 22 22 0 0 1 -133,-98 L 133,-98 A 22 22 0 0 1 155,-76 L 155,-34 A 34 34 0 0 0 155,34 L 155,76 A 22 22 0 0 1 133,98 L -133,98 A 22 22 0 0 1 -155,76 L -155,34 A 34 34 0 0 0 -155,-34 Z" fill="none" stroke="#1e1b4b" stroke-width="22" stroke-linejoin="round" />
+      
+      <path transform="translate(0, 4)" d="M 0,-66 L 18.2,-25.1 L 62.8,-20.4 L 29.5,9.6 L 38.8,53.4 L 0,31.1 L -38.8,53.4 L -29.5,9.6 L -62.8,-20.4 L -18.2,-25.1 Z" fill="#ffffff" stroke="#1e1b4b" stroke-width="18" stroke-linejoin="round" />
+    </g>
+
+    
+    <g id="comic-glint" transform="translate(285, -262) rotate(14)">
+      <path d="M 0,-94 Q 10,-18 94,0 Q 10,18 0,94 Q -10,18 -94,0 Q -10,-18 0,-94 Z" fill="#ffffff" stroke="#1e1b4b" stroke-width="24" stroke-linejoin="round" />
+      <circle cx="88" cy="-76" r="18" fill="#ffffff" stroke="#1e1b4b" stroke-width="16" />
+    </g>
+  </g>
+</svg>

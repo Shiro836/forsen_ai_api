@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <g id="keycap-icon">
+    
+    <path d="M 210 302          Q 214 274 242 256          L 476 114          Q 512 92 548 114          L 782 256          Q 810 274 814 302          L 904 590          Q 916 628 882 650          L 548 866          Q 512 890 476 866          L 142 650          Q 108 628 120 590          Z" fill="#9146FF" stroke="#1e1b4b" stroke-width="34" stroke-linejoin="round" stroke-linecap="round" />
+
+    
+    <path d="M 512 482          L 814 302          L 904 590          Q 916 628 882 650          L 548 866          Q 528 879 512 878          Z" fill="#6822d1" />
+
+    
+    <path d="M 210 302          L 512 482          L 512 878          Q 496 879 476 866          L 142 650          Q 108 628 120 590          Z" fill="#9146FF" />
+
+    
+    <path d="M 242 256          L 476 114          Q 512 92 548 114          L 782 256          Q 822 280 782 306          L 548 456          Q 512 480 476 456          L 242 306          Q 202 280 242 256          Z" fill="#b788ff" />
+
+    
+    <path d="M 188 538          L 234 390" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" />
+    <circle cx="174" cy="582" r="11" fill="#ffffff" />
+
+    
+    
+    <path d="M 216 290          Q 222 298 242 310          L 476 458          Q 512 482 548 458          L 782 310          Q 802 298 808 290" fill="none" stroke="#1e1b4b" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" />
+    
+    <path d="M 512 474          L 512 874" fill="none" stroke="#1e1b4b" stroke-width="24" stroke-linecap="round" />
+
+    
+    <path d="M 210 302          Q 214 274 242 256          L 476 114          Q 512 92 548 114          L 782 256          Q 810 274 814 302          L 904 590          Q 916 628 882 650          L 548 866          Q 512 890 476 866          L 142 650          Q 108 628 120 590          Z" fill="none" stroke="#1e1b4b" stroke-width="34" stroke-linejoin="round" stroke-linecap="round" />
+
+    
+    
+    <g transform="translate(512, 286) matrix(0.76, 0.475, -0.76, 0.475, 0, 0)">
+      
+      <path d="M -126 -84 L -38 0 L -126 84 Z" fill="#ffffff" stroke="#ffffff" stroke-width="14" stroke-linejoin="round" />
+      
+      <path d="M -22 -84 L 66 0 L -22 84 Z" fill="#ffffff" stroke="#ffffff" stroke-width="14" stroke-linejoin="round" />
+      
+      <rect x="82" y="-91" width="46" height="182" rx="12" ry="12" fill="#ffffff" />
+    </g>
+  </g>
+</svg>
