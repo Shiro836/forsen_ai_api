@@ -374,7 +374,7 @@ func (api *API) NewRouter() *chi.Mux {
 			router.Use(api.checkPermissions(db.PermissionMod))
 
 			router.Get("/mod", api.nav(api.mod))
-			router.Get("/mod/services", http.HandlerFunc(api.modServices))
+			router.Get("/mod/services/stream", http.HandlerFunc(api.modServicesStream))
 			router.Post("/mod/services/{id}/restart", http.HandlerFunc(api.modServiceRestart))
 
 			router.Post("/add_streamer", http.HandlerFunc(api.managePermission(permissionActionAdd, db.PermissionStreamer)))

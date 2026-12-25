@@ -40,29 +40,27 @@ var managedServices = []managedService{
 const prometheusAlertsURL = "http://127.0.0.1:9091/api/v1/alerts"
 
 type modServiceRow struct {
-	ID          string
-	Label       string
-	State       string
-	SubState    string
-	Uptime      string
-	Memory      string
-	Restarts    string
-	Restartable bool
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	State       string `json:"state"`
+	SubState    string `json:"sub_state"`
+	Uptime      string `json:"uptime"`
+	Memory      string `json:"memory"`
+	Restarts    string `json:"restarts"`
+	Restartable bool   `json:"restartable"`
 }
 
 type modAlertRow struct {
-	Name     string
-	Severity string
-	State    string
-	Summary  string
+	Name     string `json:"name"`
+	Severity string `json:"severity"`
+	State    string `json:"state"`
+	Summary  string `json:"summary"`
 }
 
 type modServicesPanel struct {
-	Services    []modServiceRow
-	Alerts      []modAlertRow
-	AlertsError string
-	Notice      string
-	NoticeError bool
+	Services    []modServiceRow `json:"services"`
+	Alerts      []modAlertRow   `json:"alerts"`
+	AlertsError string          `json:"alerts_error,omitempty"`
 }
 
 type unitProps struct {
@@ -247,7 +245,7 @@ func fetchPrometheusAlerts(ctx context.Context, endpoint string) ([]modAlertRow,
 	return alerts, ""
 }
 
-func (api *API) buildModServicesPanel(ctx context.Context, notice string, noticeErr bool) *modServicesPanel {
+func (api *API) buildModServicesPanel(ctx context.Context) *modServicesPanel {
 	var sysUnits, userUnits []string
 	for _, svc := range managedServices {
 		if svc.UserUnit {
@@ -303,15 +301,69 @@ func (api *API) buildModServicesPanel(ctx context.Context, notice string, notice
 		Services:    rows,
 		Alerts:      alerts,
 		AlertsError: alertsErr,
-		Notice:      notice,
-		NoticeError: noticeErr,
 	}
 }
 
-func (api *API) modServices(w http.ResponseWriter, r *http.Request) {
-	panel := api.buildModServicesPanel(r.Context(), "", false)
+func (api *API) modServicesStream(w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+		return
+	}
+
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-cache")
+	h.Set("Connection", "keep-alive")
+	h.Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	flusher.Flush()
+
+	var lastPayload string
+	send := func() bool {
+		payload, err := json.Marshal(api.buildModServicesPanel(r.Context()))
+		if err != nil {
+			return false
+		}
+		s := string(payload)
+		if s == lastPayload {
+			return false
+		}
+		lastPayload = s
+		_, _ = fmt.Fprintf(w, "event: state\ndata: %s\n\n", s)
+		flusher.Flush()
+		return true
+	}
+
+	send()
+
+	poll := time.NewTicker(2 * time.Second)
+	defer poll.Stop()
+	ping := time.NewTicker(15 * time.Second)
+	defer ping.Stop()
+
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-poll.C:
+			send()
+		case <-ping.C:
+			_, _ = fmt.Fprint(w, ": ping\n\n")
+			flusher.Flush()
+		}
+	}
+}
+
+func writeModNotice(w http.ResponseWriter, msg string, isErr bool) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = html.ExecuteTemplate(w, "mod-services", panel)
+	_ = html.ExecuteTemplate(w, "mod-services-notice", struct {
+		Notice      string
+		NoticeError bool
+	}{
+		Notice:      msg,
+		NoticeError: isErr,
+	})
 }
 
 func (api *API) modServiceRestart(w http.ResponseWriter, r *http.Request) {
@@ -335,9 +387,7 @@ func (api *API) modServiceRestart(w http.ResponseWriter, r *http.Request) {
 				os.Exit(0)
 			}
 		})
-		panel := api.buildModServicesPanel(r.Context(), "Restarting "+svc.Label+"...", false)
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_ = html.ExecuteTemplate(w, "mod-services", panel)
+		writeModNotice(w, "Restarting "+svc.Label+"...", false)
 		return
 	}
 
@@ -352,18 +402,11 @@ func (api *API) modServiceRestart(w http.ResponseWriter, r *http.Request) {
 		cmd = exec.CommandContext(cctx, "sudo", "-n", "/usr/bin/systemctl", "restart", svc.Unit)
 	}
 
-	var notice string
-	var noticeErr bool
 	if out, err := cmd.CombinedOutput(); err != nil {
 		api.logger.Error("mod service restart failed", "unit", svc.Unit, "err", err, "out", strings.TrimSpace(string(out)))
-		notice = fmt.Sprintf("Failed to restart %s: %v", svc.Label, err)
-		noticeErr = true
-	} else {
-		api.logger.Info("mod restarted service", "unit", svc.Unit)
-		notice = "Restarted " + svc.Label
+		writeModNotice(w, fmt.Sprintf("Failed to restart %s: %v", svc.Label, err), true)
+		return
 	}
-
-	panel := api.buildModServicesPanel(r.Context(), notice, noticeErr)
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = html.ExecuteTemplate(w, "mod-services", panel)
+	api.logger.Info("mod restarted service", "unit", svc.Unit)
+	writeModNotice(w, "Restarted "+svc.Label, false)
 }

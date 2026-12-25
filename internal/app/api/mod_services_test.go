@@ -105,10 +105,39 @@ func TestModServicesTemplateRenders(t *testing.T) {
 		Alerts: []modAlertRow{
 			{Name: "TargetDown", Severity: "critical", State: "firing", Summary: "app is down"},
 		},
-		Notice: "Restarted LLM",
 	})
 	assert.Contains(t, out, "/mod/services/llm/restart")
 	assert.NotContains(t, out, "/mod/services/memory-embed/restart")
+	assert.Contains(t, out, "/mod/services/stream")
+	assert.NotContains(t, out, "every 10s")
+	assert.NotContains(t, out, "Refresh")
 	assert.Contains(t, out, "app is down")
-	assert.Contains(t, out, "Restarted LLM")
+
+	notice := getString("mod-services-notice", struct {
+		Notice      string
+		NoticeError bool
+	}{Notice: "Restarted LLM"})
+	assert.Contains(t, notice, "Restarted LLM")
+}
+
+func TestModServicesStreamSSE(t *testing.T) {
+	a := &API{}
+	ctx, cancel := context.WithCancel(context.Background())
+	req := httptest.NewRequest(http.MethodGet, "/mod/services/stream", nil).WithContext(ctx)
+	rec := httptest.NewRecorder()
+
+	done := make(chan struct{})
+	go func() {
+		a.modServicesStream(rec, req)
+		close(done)
+	}()
+
+	time.Sleep(100 * time.Millisecond)
+	cancel()
+	<-done
+
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "text/event-stream", rec.Header().Get("Content-Type"))
+	assert.Equal(t, "no", rec.Header().Get("X-Accel-Buffering"))
+	assert.Contains(t, rec.Body.String(), "event: state\ndata: ")
 }
