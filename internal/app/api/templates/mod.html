@@ -51,6 +51,7 @@
                         {{ if .Restartable }}
                         <button type="button" class="{{template "button-2"}} px-3 py-1 text-xs font-bold"
                             hx-post="/mod/services/{{ .ID }}/restart"
+                            hx-confirm="Restart {{ .Label }}? Active streams may be interrupted."
                             hx-target="#mod-services-notice"
                             hx-swap="innerHTML"
                             hx-disabled-elt="this">Restart</button>
@@ -253,13 +254,6 @@
                         {{ end }}
                     </div>
                 </div>
-            </div>
-            <div class="flex flex-col pt-48 items-center w-min">
-                <button class="w-48 py-1 px-4 {{template "button-2"}}" hx-post="/restart"  hx-target="#restart_result">Restart App</button>
-                <div class="text-xs pt-4 text-center">
-                    If there are issues with the app, you can press this button. It will restart the whole shit. Don't press it too often. App will restart in 6 seconds.
-                </div>
-                <div class="pt-2" id="restart_result"></div>
             </div>
         </div>
     </div>

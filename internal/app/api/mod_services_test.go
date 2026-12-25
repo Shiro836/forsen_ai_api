@@ -107,11 +107,15 @@ func TestModServicesTemplateRenders(t *testing.T) {
 		},
 	})
 	assert.Contains(t, out, "/mod/services/llm/restart")
+	assert.Contains(t, out, `hx-confirm="Restart LLM?`)
 	assert.NotContains(t, out, "/mod/services/memory-embed/restart")
 	assert.Contains(t, out, "/mod/services/stream")
 	assert.NotContains(t, out, "every 10s")
 	assert.NotContains(t, out, "Refresh")
 	assert.Contains(t, out, "app is down")
+
+	full := string(getHtml("mod.html", &modPage{Services: &modServicesPanel{}}))
+	assert.NotContains(t, full, `hx-post="/restart"`)
 
 	notice := getString("mod-services-notice", struct {
 		Notice      string
