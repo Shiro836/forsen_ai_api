@@ -162,3 +162,12 @@ func TestBDEdit(t *testing.T) {
 	_, err = state.edit(r)
 	assert.Error(t, err, "only paid lanes merge")
 }
+
+func TestBDReauthBannerRenders(t *testing.T) {
+	without := string(getHtml("bits_donations.html", &bdPage{}))
+	assert.NotContains(t, without, `id="bd-reauth"`)
+
+	with := string(getHtml("bits_donations.html", &bdPage{NeedsTwitchReauth: true}))
+	assert.Contains(t, with, `id="bd-reauth"`)
+	assert.Contains(t, with, `href="/login"`)
+}

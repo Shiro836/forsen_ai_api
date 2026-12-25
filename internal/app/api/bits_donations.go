@@ -361,10 +361,11 @@ type bdEvent struct {
 const bdSaveStatusID = "bd_save_result"
 
 type bdPage struct {
-	Order     bdOrder
-	Events    []*bdEvent
-	Providers []bdProvider
-	Save      saveStatus
+	NeedsTwitchReauth bool
+	Order             bdOrder
+	Events            []*bdEvent
+	Providers         []bdProvider
+	Save              saveStatus
 }
 
 func newBDOrder(state *bdState) bdOrder {
@@ -537,6 +538,12 @@ func (api *API) bitsDonations(r *http.Request) template.HTML {
 		return getHtml("error.html", &htmlErr{ErrorCode: http.StatusInternalServerError, ErrorMessage: "failed to load providers: " + err.Error()})
 	}
 	page.Providers = bdProviderList(links)
+
+	needsReauth, err := api.db.GetTwitchNeedsReauth(r.Context(), user.ID)
+	if err != nil {
+		return getHtml("error.html", &htmlErr{ErrorCode: http.StatusInternalServerError, ErrorMessage: "failed to check twitch login status: " + err.Error()})
+	}
+	page.NeedsTwitchReauth = needsReauth
 
 	return getHtml("bits_donations.html", page)
 }

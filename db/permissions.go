@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
@@ -105,24 +106,28 @@ func (db *DB) GetUsersPermissions(ctx context.Context, permission Permission, pe
 }
 
 type IngestUser struct {
-	ID              uuid.UUID
-	TwitchLogin     string
-	TwitchUserID    int
-	Settings        UserSettings
-	HasRewardButton bool
-	TokenScopes     []string
+	ID               uuid.UUID
+	TwitchLogin      string
+	TwitchUserID     int
+	Settings         UserSettings
+	HasRewardButton  bool
+	TokenScopes      []string
+	TokenUpdatedAt   time.Time
+	TokenNeedsReauth bool
 }
 
 func (db *DB) GetIngestUsers(ctx context.Context) ([]*IngestUser, error) {
 	hasRewardButton := sq.Select("1").From("reward_buttons rb").Where("rb.user_id = u.id")
-	tokenScopes := sq.Select("t.scopes").From("twitch_tokens t").Where("t.user_id = u.id")
 
 	query, args, err := psql.
 		Select("u.id", "u.twitch_login", "u.twitch_user_id", "u.data").
 		Column(sq.Expr("exists(?)", hasRewardButton)).
-		Column(sq.Expr("coalesce((?), '{}')", tokenScopes)).
+		Column(sq.Expr("coalesce(t.scopes, '{}')")).
+		Column(sq.Expr("coalesce(t.updated_at, to_timestamp(0))")).
+		Column(sq.Expr("coalesce(t.needs_reauth, false)")).
 		From("permissions p").
 		Join("users u on p.twitch_user_id = u.twitch_user_id").
+		LeftJoin("twitch_tokens t on t.user_id = u.id").
 		Where(sq.Eq{"p.status": PermissionStatusGranted, "p.permission": PermissionStreamer}).
 		ToSql()
 	if err != nil {
@@ -138,7 +143,7 @@ func (db *DB) GetIngestUsers(ctx context.Context) ([]*IngestUser, error) {
 	var users []*IngestUser
 	for rows.Next() {
 		var u IngestUser
-		if err := rows.Scan(&u.ID, &u.TwitchLogin, &u.TwitchUserID, &u.Settings, &u.HasRewardButton, &u.TokenScopes); err != nil {
+		if err := rows.Scan(&u.ID, &u.TwitchLogin, &u.TwitchUserID, &u.Settings, &u.HasRewardButton, &u.TokenScopes, &u.TokenUpdatedAt, &u.TokenNeedsReauth); err != nil {
 			return nil, fmt.Errorf("failed to scan ingest user: %w", err)
 		}
 		users = append(users, &u)

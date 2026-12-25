@@ -68,7 +68,13 @@ func NewService(logger *slog.Logger, database *db.DB, cfg *twitch.Config, eventS
 	}
 
 	if eventSubCfg.Callback != "" {
-		s.eventSub = newEventSub(logger.WithGroup("eventsub"), eventSubCfg, app)
+		s.eventSub = newEventSub(logger.WithGroup("eventsub"), eventSubCfg, app, func(ctx context.Context, broadcasterID string, needsReauth bool) error {
+			twitchUserID, err := strconv.Atoi(broadcasterID)
+			if err != nil {
+				return fmt.Errorf("parse broadcaster id %q: %w", broadcasterID, err)
+			}
+			return database.SetTwitchNeedsReauth(ctx, twitchUserID, needsReauth)
+		})
 	}
 
 	s.chatClient = twitch.NewShardedClient(
@@ -167,11 +173,18 @@ func (s *Service) syncUsers(ctx context.Context) error {
 
 	desiredUsers := make(map[string]*ingestUserConfig, len(users))
 	desiredSubs := make(map[subKey]struct{})
+	tokenUpdated := make(map[string]time.Time, len(users))
+	needsReauth := make(map[string]bool, len(users))
 	for _, u := range users {
 		if !usesIngest(u) {
 			continue
 		}
 
+		broadcasterID := strconv.Itoa(u.TwitchUserID)
+		tokenUpdated[broadcasterID] = u.TokenUpdatedAt
+		if u.TokenNeedsReauth {
+			needsReauth[broadcasterID] = true
+		}
 		for _, key := range desiredSubscriptions(u) {
 			desiredSubs[key] = struct{}{}
 		}
@@ -184,7 +197,7 @@ func (s *Service) syncUsers(ctx context.Context) error {
 	}
 
 	if s.eventSub != nil {
-		s.eventSub.setDesired(desiredSubs)
+		s.eventSub.setDesired(desiredSubs, tokenUpdated, needsReauth)
 	}
 
 	s.activeUsersLock.Lock()

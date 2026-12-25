@@ -2,6 +2,7 @@ package ingest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -22,9 +23,10 @@ type EventSubConfig struct {
 }
 
 const (
-	eventSubSyncInterval   = 10 * time.Second
-	eventSubRelistInterval = 10 * time.Minute
-	eventSubRetryDelay     = 10 * time.Minute
+	eventSubSyncInterval        = 10 * time.Second
+	eventSubRelistInterval      = 10 * time.Minute
+	eventSubRetryDelay          = 10 * time.Minute
+	eventSubForbiddenRetryDelay = 24 * time.Hour
 
 	scopeBitsRead = "bits:read"
 )
@@ -54,29 +56,39 @@ func subKeyOf(sub helix.EventSubSubscription) subKey {
 }
 
 type eventSub struct {
-	logger *slog.Logger
-	cfg    EventSubConfig
-	app    *appClient
+	logger         *slog.Logger
+	cfg            EventSubConfig
+	app            *appClient
+	now            func() time.Time
+	setNeedsReauth func(ctx context.Context, broadcasterID string, needsReauth bool) error
 
 	conduitID string
 
-	lock    sync.Mutex
-	desired map[subKey]struct{}
-	live    map[subKey]string
-	retryAt map[subKey]time.Time
+	lock         sync.Mutex
+	desired      map[subKey]struct{}
+	live         map[subKey]string
+	retryAt      map[subKey]time.Time
+	forbidden    map[subKey]struct{}
+	tokenUpdated map[string]time.Time
+	needsReauth  map[string]bool
 
 	notifications chan *helix.EventSubWebhookMessage
 }
 
-func newEventSub(logger *slog.Logger, cfg EventSubConfig, app *appClient) *eventSub {
+func newEventSub(logger *slog.Logger, cfg EventSubConfig, app *appClient, setNeedsReauth func(ctx context.Context, broadcasterID string, needsReauth bool) error) *eventSub {
 	return &eventSub{
-		logger:        logger,
-		cfg:           cfg,
-		app:           app,
-		desired:       make(map[subKey]struct{}),
-		live:          make(map[subKey]string),
-		retryAt:       make(map[subKey]time.Time),
-		notifications: make(chan *helix.EventSubWebhookMessage, 1024),
+		logger:         logger,
+		cfg:            cfg,
+		app:            app,
+		now:            time.Now,
+		setNeedsReauth: setNeedsReauth,
+		desired:        make(map[subKey]struct{}),
+		live:           make(map[subKey]string),
+		retryAt:        make(map[subKey]time.Time),
+		forbidden:      make(map[subKey]struct{}),
+		tokenUpdated:   make(map[string]time.Time),
+		needsReauth:    make(map[string]bool),
+		notifications:  make(chan *helix.EventSubWebhookMessage, 1024),
 	}
 }
 
@@ -115,10 +127,63 @@ func desiredSubscriptions(u *db.IngestUser) []subKey {
 	return keys
 }
 
-func (e *eventSub) setDesired(desired map[subKey]struct{}) {
+func (e *eventSub) setDesired(desired map[subKey]struct{}, tokenUpdated map[string]time.Time, needsReauth map[string]bool) {
 	e.lock.Lock()
 	defer e.lock.Unlock()
+
+	for broadcasterID, ts := range tokenUpdated {
+		if prev, ok := e.tokenUpdated[broadcasterID]; ok && ts.After(prev) {
+			for key := range e.retryAt {
+				if key.broadcasterID == broadcasterID {
+					delete(e.retryAt, key)
+				}
+			}
+		}
+	}
+	for key := range e.retryAt {
+		if _, ok := desired[key]; !ok {
+			delete(e.retryAt, key)
+		}
+	}
+	for key := range e.forbidden {
+		if _, ok := desired[key]; !ok {
+			delete(e.forbidden, key)
+		}
+	}
+
+	e.tokenUpdated = tokenUpdated
+	e.needsReauth = needsReauth
 	e.desired = desired
+}
+
+func (e *eventSub) updateNeedsReauth(ctx context.Context, broadcasterID string, needsReauth bool) {
+	if e.setNeedsReauth == nil {
+		e.lock.Lock()
+		e.needsReauth[broadcasterID] = needsReauth
+		e.lock.Unlock()
+		return
+	}
+
+	e.lock.Lock()
+	current := e.needsReauth[broadcasterID]
+	e.lock.Unlock()
+	if current == needsReauth {
+		return
+	}
+
+	if err := e.setNeedsReauth(ctx, broadcasterID, needsReauth); err != nil {
+		e.logger.Error("eventsub update needs_reauth failed", "broadcaster", broadcasterID, "needs_reauth", needsReauth, "err", err)
+		return
+	}
+
+	e.lock.Lock()
+	e.needsReauth[broadcasterID] = needsReauth
+	e.lock.Unlock()
+}
+
+func isEventSubForbidden(err error) bool {
+	var apiErr *helix.APIError
+	return errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusForbidden
 }
 
 func (e *eventSub) handler() http.Handler {
@@ -136,10 +201,25 @@ func (e *eventSub) handler() http.Handler {
 			key := subKeyOf(msg.Subscription)
 			e.logger.Warn("eventsub subscription revoked", "type", key.eventType, "broadcaster", key.broadcasterID, "status", msg.Subscription.Status)
 
+			delay := eventSubRetryDelay
+			authRevoked := msg.Subscription.Status == "authorization_revoked" || msg.Subscription.Status == "user_removed"
+			if authRevoked {
+				delay = eventSubForbiddenRetryDelay
+			}
+
 			e.lock.Lock()
-			defer e.lock.Unlock()
 			delete(e.live, key)
-			e.retryAt[key] = time.Now().Add(eventSubRetryDelay)
+			e.retryAt[key] = e.now().Add(delay)
+			if authRevoked {
+				e.forbidden[key] = struct{}{}
+			}
+			e.lock.Unlock()
+
+			if authRevoked {
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				e.updateNeedsReauth(ctx, key.broadcasterID, true)
+			}
 		}),
 	)
 }
@@ -299,12 +379,12 @@ func (e *eventSub) unsubscribe(ctx context.Context, subscriptionID string) {
 }
 
 func (e *eventSub) sync(ctx context.Context) {
-	now := time.Now()
+	now := e.now()
 
 	e.lock.Lock()
 	var missing []subKey
 	for key := range e.desired {
-		if _, ok := e.live[key]; !ok && now.After(e.retryAt[key]) {
+		if _, ok := e.live[key]; !ok && !now.Before(e.retryAt[key]) {
 			missing = append(missing, key)
 		}
 	}
@@ -328,16 +408,30 @@ func (e *eventSub) sync(ctx context.Context) {
 			return err
 		})
 
+		var markForbidden bool
 		e.lock.Lock()
 		if err != nil {
 			metrics.EventSubSubscribeFailures.WithLabelValues(key.eventType).Inc()
-			e.logger.Error("eventsub subscribe failed", "type", key.eventType, "broadcaster", key.broadcasterID, "err", err)
-			e.retryAt[key] = now.Add(eventSubRetryDelay)
+			if isEventSubForbidden(err) {
+				e.logger.Warn("eventsub subscribe forbidden", "type", key.eventType, "broadcaster", key.broadcasterID, "err", err)
+				e.retryAt[key] = now.Add(eventSubForbiddenRetryDelay)
+				e.forbidden[key] = struct{}{}
+				markForbidden = true
+			} else {
+				e.logger.Error("eventsub subscribe failed", "type", key.eventType, "broadcaster", key.broadcasterID, "err", err)
+				e.retryAt[key] = now.Add(eventSubRetryDelay)
+			}
 		} else {
 			e.logger.Info("eventsub subscribed", "type", key.eventType, "broadcaster", key.broadcasterID, "status", sub.Status)
+			delete(e.retryAt, key)
+			delete(e.forbidden, key)
 			e.live[key] = sub.ID
 		}
 		e.lock.Unlock()
+
+		if markForbidden {
+			e.updateNeedsReauth(ctx, key.broadcasterID, true)
+		}
 	}
 
 	for key, id := range orphaned {
@@ -349,7 +443,36 @@ func (e *eventSub) sync(ctx context.Context) {
 		e.lock.Unlock()
 	}
 
+	var clearReauth []string
 	e.lock.Lock()
+	for broadcasterID, flagged := range e.needsReauth {
+		if !flagged {
+			continue
+		}
+		hasDesired := false
+		allLive := true
+		for key := range e.desired {
+			if key.broadcasterID != broadcasterID {
+				continue
+			}
+			hasDesired = true
+			if _, ok := e.live[key]; !ok {
+				allLive = false
+				break
+			}
+			if _, bad := e.forbidden[key]; bad {
+				allLive = false
+				break
+			}
+		}
+		if hasDesired && allLive {
+			clearReauth = append(clearReauth, broadcasterID)
+		}
+	}
 	metrics.EventSubSubscriptions.Set(float64(len(e.live)))
 	e.lock.Unlock()
+
+	for _, broadcasterID := range clearReauth {
+		e.updateNeedsReauth(ctx, broadcasterID, false)
+	}
 }

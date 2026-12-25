@@ -86,6 +86,22 @@ func TestContainersTwitchTokensLifecycle(t *testing.T) {
 		t.Fatalf("refresh must keep scopes, got %v", tokens.Scopes)
 	}
 
+	if needs, err := database.GetTwitchNeedsReauth(ctx, id); err != nil || needs {
+		t.Fatalf("initial needs_reauth: want false, got %v, %v", needs, err)
+	}
+	if err := database.SetTwitchNeedsReauth(ctx, 2, true); err != nil {
+		t.Fatal(err)
+	}
+	if needs, err := database.GetTwitchNeedsReauth(ctx, id); err != nil || !needs {
+		t.Fatalf("after mark needs_reauth: want true, got %v, %v", needs, err)
+	}
+	if err := database.SetTwitchNeedsReauth(ctx, 2, false); err != nil {
+		t.Fatal(err)
+	}
+	if needs, err := database.GetTwitchNeedsReauth(ctx, id); err != nil || needs {
+		t.Fatalf("after clear needs_reauth: want false, got %v, %v", needs, err)
+	}
+
 	if _, err := database.Exec(ctx, `DELETE FROM users WHERE id = $1`, id); err != nil {
 		t.Fatal(err)
 	}
