@@ -135,11 +135,25 @@ func TestChatClient_CharacterReply(t *testing.T) {
 		`"role":"assistant"`,
 		"hi", "yo", "bye", "cya", // few-shot examples
 		"say hi",                 // the actual user turn
-		`"min_p"`,
-		`"repetition_penalty"`,
+		`"temperature":0.85`,
+		`"top_k":0`,
+		`"top_p":0.95`,
+		`"min_p":0.05`,
+		`"repeat_penalty":1`,
+		`"presence_penalty":0.5`,
+		`"frequency_penalty":0`,
+		`"dry_multiplier":0.5`,
+		`"dry_base":1.75`,
+		`"dry_allowed_length":3`,
+		`"dry_penalty_last_n":1024`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("chat body missing %q\n--- body ---\n%s", want, body)
+		}
+	}
+	for _, forbidden := range []string{`"repetition_penalty"`, `"min_tokens"`} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("chat body must not contain %q\n--- body ---\n%s", forbidden, body)
 		}
 	}
 
@@ -231,9 +245,20 @@ func TestChatClient_DialogueReply(t *testing.T) {
 		"You are Forsen",
 		"Scene: they argue about dota",
 		"Okayeg: you suck",
+		`"temperature":0.8`,
+		`"top_k":40`,
+		`"presence_penalty":0.3`,
+		`"repeat_penalty":1`,
+		`"dry_multiplier":0.5`,
+		`"dry_penalty_last_n":1024`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("dialogue chat body missing %q\n--- body ---\n%s", want, body)
+		}
+	}
+	for _, forbidden := range []string{`"repetition_penalty"`, `"min_tokens"`} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("dialogue chat body must not contain %q\n--- body ---\n%s", forbidden, body)
 		}
 	}
 }

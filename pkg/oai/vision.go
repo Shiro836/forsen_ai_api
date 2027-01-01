@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/openai/openai-go"
-	"github.com/openai/openai-go/option"
 	"github.com/openai/openai-go/shared"
 )
 
@@ -58,12 +57,7 @@ func (c *Client) AskVisionJSON(ctx context.Context, prompt string, images []Imag
 	}
 	c.applyTuning(&params, temperature)
 
-	var reqOpts []option.RequestOption
-	if c.dialect == dialectCompatible {
-		reqOpts = append(reqOpts, option.WithJSONSet("chat_template_kwargs", map[string]bool{"enable_thinking": false}))
-	}
-
-	resp, err := c.API.Chat.Completions.New(ctx, params, reqOpts...)
+	resp, err := c.API.Chat.Completions.New(ctx, params, c.compatOptions(temperature, false)...)
 	if err != nil {
 		return "", fmt.Errorf("oai vision chat: %w", err)
 	}

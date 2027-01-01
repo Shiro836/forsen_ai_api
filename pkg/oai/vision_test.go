@@ -39,4 +39,13 @@ func TestAskVisionJSONSendsTheSchemaAsAGrammar(t *testing.T) {
 	sent, err := json.Marshal(format["json_schema"].(map[string]any)["schema"])
 	require.NoError(t, err)
 	assert.JSONEq(t, string(schema), string(sent))
+
+	kwargs, ok := body["chat_template_kwargs"].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, false, kwargs["enable_thinking"])
+	assert.Equal(t, float64(0), body["temperature"])
+	assert.Equal(t, float64(0), body["presence_penalty"])
+	assert.Equal(t, float64(0), body["frequency_penalty"])
+	assert.Equal(t, float64(1), body["repeat_penalty"])
+	assert.Equal(t, float64(0), body["dry_multiplier"])
 }

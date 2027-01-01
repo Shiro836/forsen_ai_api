@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/netip"
+	"net/url"
 	"strings"
 	"time"
 
@@ -23,6 +25,7 @@ type dialect int
 const (
 	dialectCompatible dialect = iota
 	dialectOpenAI
+	dialectLlama
 )
 
 // openai-go v1.12.0 predates the "none" tier that GPT-5.x accepts.
@@ -58,7 +61,26 @@ func dialectFor(baseURL string) dialect {
 	if baseURL == "" || strings.Contains(baseURL, "api.openai.com") {
 		return dialectOpenAI
 	}
+	if isLocalEndpoint(baseURL) {
+		return dialectLlama
+	}
 	return dialectCompatible
+}
+
+func isLocalEndpoint(baseURL string) bool {
+	u, err := url.Parse(baseURL)
+	if err != nil {
+		return false
+	}
+	host := u.Hostname()
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	return ip.IsLoopback() || ip.IsPrivate()
 }
 
 // applyTuning sets sampling and length in the dialect's spelling. Reasoning is
@@ -74,9 +96,34 @@ func (c *Client) applyTuning(params *openai.ChatCompletionNewParams, temperature
 	}
 
 	params.Temperature = openai.Float(temperature)
+	if temperature == 0 {
+		params.PresencePenalty = openai.Float(0)
+		params.FrequencyPenalty = openai.Float(0)
+	}
 	if c.MaxTokens > 0 {
 		params.MaxTokens = openai.Int(c.MaxTokens)
 	}
+}
+
+// compatOptions returns non-OpenAI JSON fields for compatible and local
+// llama-server endpoints. llama-server-only penalty overrides stay off remote
+// providers that may reject unknown keys.
+func (c *Client) compatOptions(temperature float64, withThinking bool) []option.RequestOption {
+	if c.dialect == dialectOpenAI {
+		return nil
+	}
+	var opts []option.RequestOption
+	if withThinking {
+		opts = append(opts, option.WithJSONSet("thinking", map[string]string{"type": "disabled"}))
+	}
+	opts = append(opts, option.WithJSONSet("chat_template_kwargs", map[string]bool{"enable_thinking": false}))
+	if c.dialect == dialectLlama && temperature == 0 {
+		opts = append(opts,
+			option.WithJSONSet("repeat_penalty", 1.0),
+			option.WithJSONSet("dry_multiplier", 0.0),
+		)
+	}
+	return opts
 }
 
 // NewParams builds chat params with model, length and sampling already in the
@@ -182,15 +229,7 @@ func (c *Client) AskGuided(ctx context.Context, messages []llm.Message, schema j
 	}
 	c.applyTuning(&params, temperature)
 
-	var reqOpts []option.RequestOption
-	if c.dialect == dialectCompatible {
-		reqOpts = append(reqOpts,
-			option.WithJSONSet("thinking", map[string]string{"type": "disabled"}),
-			option.WithJSONSet("chat_template_kwargs", map[string]bool{"enable_thinking": false}),
-		)
-	}
-
-	return c.complete(ctx, params, reqOpts...)
+	return c.complete(ctx, params, c.compatOptions(temperature, true)...)
 }
 
 // Ask runs a plain (non-JSON) chat completion and returns the assistant's raw
@@ -204,13 +243,7 @@ func (c *Client) Ask(ctx context.Context, messages []llm.Message, temperature fl
 	}
 	c.applyTuning(&params, temperature)
 
-	// deepseek models think by default and have no request field for it.
-	var reqOpts []option.RequestOption
-	if c.dialect == dialectCompatible {
-		reqOpts = append(reqOpts, option.WithJSONSet("thinking", map[string]string{"type": "disabled"}))
-	}
-
-	return c.complete(ctx, params, reqOpts...)
+	return c.complete(ctx, params, c.compatOptions(temperature, true)...)
 }
 
 // complete runs the request and records it for the message archive. Options

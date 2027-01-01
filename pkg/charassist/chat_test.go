@@ -113,6 +113,18 @@ func TestChat_SearchAndUpdateTools(t *testing.T) {
 	require.Len(t, client.reqs, 3)
 	assert.Len(t, client.reqs[0].Tools, 5, "web_search included when searcher is configured")
 	assert.Equal(t, false, client.reqs[0].ChatTemplateKwargs["enable_thinking"])
+	require.NotNil(t, client.reqs[0].Temperature)
+	assert.Equal(t, 0.7, *client.reqs[0].Temperature)
+	require.NotNil(t, client.reqs[0].TopK)
+	assert.Equal(t, 40, *client.reqs[0].TopK)
+	require.NotNil(t, client.reqs[0].PresencePenalty)
+	assert.Equal(t, 0.3, *client.reqs[0].PresencePenalty)
+	require.NotNil(t, client.reqs[0].RepeatPenalty)
+	assert.Equal(t, 1.0, *client.reqs[0].RepeatPenalty)
+	require.NotNil(t, client.reqs[0].DryMultiplier)
+	assert.Equal(t, 0.5, *client.reqs[0].DryMultiplier)
+	require.NotNil(t, client.reqs[0].DryPenaltyLastN)
+	assert.Equal(t, 1024, *client.reqs[0].DryPenaltyLastN)
 }
 
 func TestChat_WithoutSearcherOrToggleOffOmitsWebSearchTool(t *testing.T) {

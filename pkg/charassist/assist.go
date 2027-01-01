@@ -278,18 +278,13 @@ func (a *Assistant) GenerateExamples(ctx context.Context, current Draft, count i
 }
 
 func (a *Assistant) callSchema(ctx context.Context, systemPrompt, userPrompt, schemaName string, schema json.RawMessage, maxTokens int) (string, error) {
-	temp, minP, rep := 0.8, 0.05, 1.05
-	resp, err := a.client.ReqChat(ctx, &llm.ChatRequest{
+	req := &llm.ChatRequest{
 		Model: a.client.GetModel(),
 		Messages: []llm.Message{
 			{Role: "system", StrContent: systemPrompt},
 			{Role: "user", StrContent: userPrompt},
 		},
-		MaxTokens:         maxTokens,
-		MinTokens:         1,
-		Temperature:       &temp,
-		MinP:              &minP,
-		RepetitionPenalty: &rep,
+		MaxTokens: maxTokens,
 		ChatTemplateKwargs: map[string]any{
 			"enable_thinking": false,
 		},
@@ -301,7 +296,9 @@ func (a *Assistant) callSchema(ctx context.Context, systemPrompt, userPrompt, sc
 				Schema: schema,
 			},
 		},
-	})
+	}
+	req.ApplySampler(llm.SamplerCharAssist(0.8))
+	resp, err := a.client.ReqChat(ctx, req)
 	if err != nil {
 		return "", fmt.Errorf("llm character assist: %w", err)
 	}

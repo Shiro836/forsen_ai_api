@@ -126,13 +126,21 @@ type ChatRequest struct {
 	Model             string             `json:"model"`
 	Messages          []Message          `json:"messages"`
 	MaxTokens         int                `json:"max_tokens"`
-	MinTokens         int                `json:"min_tokens"`
 	Stop              []string           `json:"stop,omitempty"`
 	StructuredOutputs *StructuredOutputs `json:"structured_outputs,omitempty"`
 	ResponseFormat    *ResponseFormat    `json:"response_format,omitempty"`
 	Temperature       *float64           `json:"temperature,omitempty"`
+	TopK              *int               `json:"top_k,omitempty"`
+	TopP              *float64           `json:"top_p,omitempty"`
 	MinP              *float64           `json:"min_p,omitempty"`
-	RepetitionPenalty *float64           `json:"repetition_penalty,omitempty"`
+	RepeatPenalty     *float64           `json:"repeat_penalty,omitempty"`
+	RepeatLastN       *int               `json:"repeat_last_n,omitempty"`
+	PresencePenalty   *float64           `json:"presence_penalty,omitempty"`
+	FrequencyPenalty  *float64           `json:"frequency_penalty,omitempty"`
+	DryMultiplier     *float64           `json:"dry_multiplier,omitempty"`
+	DryBase           *float64           `json:"dry_base,omitempty"`
+	DryAllowedLength  *int               `json:"dry_allowed_length,omitempty"`
+	DryPenaltyLastN   *int               `json:"dry_penalty_last_n,omitempty"`
 	Tools             []Tool             `json:"tools,omitempty"`
 	// ChatTemplateKwargs passes extra vars into the model's jinja chat template.
 	ChatTemplateKwargs map[string]any `json:"chat_template_kwargs,omitempty"`
@@ -285,7 +293,6 @@ func (c *Client) AskMessages(ctx context.Context, messages []Message, images []A
 		Model:     c.cfg.Model,
 		Messages:  messages,
 		MaxTokens: c.cfg.MaxTokens,
-		MinTokens: c.cfg.MinTokens,
 		Stop:      []string{"###", "<START>", "<END>"},
 	}
 
@@ -331,7 +338,6 @@ func (c *Client) AskChat(ctx context.Context, prompt string) (string, error) {
 			{Role: "user", Content: []MessageContent{{Type: "text", Text: prompt}}},
 		},
 		MaxTokens:   c.cfg.MaxTokens,
-		MinTokens:   c.cfg.MinTokens,
 		Stop:        []string{"###", "<START>", "<END>"},
 		Temperature: &temp,
 	}
@@ -353,11 +359,14 @@ func (c *Client) AskGuided(ctx context.Context, messages []Message, schema json.
 		Model:     c.cfg.Model,
 		Messages:  messages,
 		MaxTokens: c.cfg.MaxTokens,
-		MinTokens: c.cfg.MinTokens,
 		StructuredOutputs: &StructuredOutputs{
 			JSON: schema,
 		},
-		Temperature: &temperature,
+	}
+	if temperature == 0 {
+		req.ApplySampler(SamplerDeterministic())
+	} else {
+		req.Temperature = &temperature
 	}
 
 	resp, err := c.ReqChat(ctx, req)

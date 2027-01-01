@@ -83,7 +83,7 @@ func (c ChatClient) CharacterReplyWithMemory(ctx context.Context, card *db.Card,
 		user = Message{Role: "user", Content: append([]MessageContent{{Type: "text", Text: userText}}, parts...)}
 	}
 	msgs = append(msgs, user)
-	return c.chatReply(archive.WithLLMKind(ctx, "character"), msgs)
+	return c.chatReply(archive.WithLLMKind(ctx, "character"), msgs, SamplerCharacter())
 }
 
 // DialogueTurn is one spoken line in a multi-character scene.
@@ -216,21 +216,18 @@ func (c ChatClient) DialogueScene(ctx context.Context, card *db.Card, in Dialogu
 	}
 	flushUser()
 
-	return c.chatReply(archive.WithLLMKind(ctx, "dialogue"), msgs)
+	return c.chatReply(archive.WithLLMKind(ctx, "dialogue"), msgs, SamplerDialogue())
 }
 
-func (c ChatClient) chatReply(ctx context.Context, msgs []Message) (string, error) {
-	temp, minP, rep := 1.0, 0.05, 1.05
-	resp, err := c.ReqChat(ctx, &ChatRequest{
+func (c ChatClient) chatReply(ctx context.Context, msgs []Message, sampler SamplerParams) (string, error) {
+	req := &ChatRequest{
 		Model:              c.cfg.Model,
 		Messages:           msgs,
 		MaxTokens:          c.cfg.MaxTokens,
-		MinTokens:          c.cfg.MinTokens,
-		Temperature:        &temp,
-		MinP:               &minP,
-		RepetitionPenalty:  &rep,
 		ChatTemplateKwargs: map[string]any{"enable_thinking": false},
-	})
+	}
+	req.ApplySampler(sampler)
+	resp, err := c.ReqChat(ctx, req)
 	if err != nil {
 		return "", err
 	}

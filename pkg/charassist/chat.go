@@ -216,23 +216,21 @@ func (a *Assistant) Chat(ctx context.Context, history []ChatMessage, userMessage
 
 	tools := a.chatTools(webSearch)
 	chatCtx := archive.WithLLMKind(ctx, "char_assist_chat")
-	temp, minP, rep := 0.7, 0.05, 1.05
+	sampler := llm.SamplerCharAssist(0.7)
 
 	var reply string
 	for iter := range maxChatToolIterations {
-		resp, err := a.client.ReqChat(chatCtx, &llm.ChatRequest{
-			Model:             a.client.GetModel(),
-			Messages:          msgs,
-			MaxTokens:         chatMaxTokens,
-			MinTokens:         1,
-			Temperature:       &temp,
-			MinP:              &minP,
-			RepetitionPenalty: &rep,
-			Tools:             tools,
+		req := &llm.ChatRequest{
+			Model:     a.client.GetModel(),
+			Messages:  msgs,
+			MaxTokens: chatMaxTokens,
+			Tools:     tools,
 			ChatTemplateKwargs: map[string]any{
 				"enable_thinking": false,
 			},
-		})
+		}
+		req.ApplySampler(sampler)
+		resp, err := a.client.ReqChat(chatCtx, req)
 		if err != nil {
 			return nil, fmt.Errorf("chat iteration %d: %w", iter, err)
 		}
